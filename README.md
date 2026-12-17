@@ -75,6 +75,67 @@ Detail kolom, batasan data, relasi antartabel, aturan penghapusan, dan hak akses
 - Supabase Service Role Key dan kredensial istimewa lainnya tidak boleh disimpan di dalam aplikasi Android.
 - Secret dan file konfigurasi lingkungan lokal tidak boleh diunggah ke repository ini.
 
+## Laporan Progres Mingguan
+
+Laporan ini mencatat progres khusus repository backend/API berdasarkan isi repository dan riwayat commit yang tersedia sampai **17 Desember 2026**. Rancangan atau rencana tidak dianggap sebagai implementasi backend.
+
+### Minggu 1 — 22–28 November 2026
+**Fokus: Inisiasi repository dan dokumentasi backend.**
+
+Aktivitas:
+- Membuat API Repository pada 24 November 2026.
+- Menambahkan README yang menjelaskan tujuan repository dan gambaran backend Melody.
+- Menerjemahkan dan melengkapi README ke bahasa Indonesia.
+- Mendokumentasikan arah penggunaan Supabase Auth, Supabase REST API (PostgREST), PostgreSQL, Row Level Security (RLS), Supabase Storage, dan MusicBrainz Public API.
+- Mencatat rancangan konseptual sembilan entitas data: users, songs, artists, albums, genres, playlists, playlist_songs, favorites, dan play_history.
+- Menjelaskan bahwa repository ini merupakan dokumentasi dan aset backend Supabase, bukan server Express.js terpisah.
+
+Hasil:
+- Repository API tersedia.
+- README awal tersedia dalam bahasa Indonesia.
+- Arah arsitektur dan model data konseptual telah didokumentasikan sebagai rancangan.
+
+Batas verifikasi:
+- README dan rancangan tidak membuktikan bahwa proyek Supabase, skema PostgreSQL, migrasi, kebijakan RLS, bucket Storage, atau endpoint backend telah dibuat maupun diterapkan.
+- Belum ada implementasi backend yang dapat dinyatakan selesai berdasarkan riwayat repository yang diperiksa.
+
+Bukti:
+- Riwayat commit API Repository pada 24 November 2026:
+  - Initial commit.
+  - `docs: define Melody API repository overview`.
+  - `docs: terjemahkan README API ke bahasa Indonesia`.
+
+### Minggu 2 — 29 November–5 Desember 2026
+**Status:** Tidak ditemukan commit baru pada API Repository dalam periode ini. Belum ada bukti implementasi backend baru yang dapat diverifikasi.
+
+### Minggu 3 — 6–12 Desember 2026
+**Status:** Tidak ditemukan commit baru pada API Repository dalam periode ini. Belum ada bukti implementasi backend baru yang dapat diverifikasi.
+
+### Minggu 4 — 13–17 Desember 2026
+**Status:** Tidak ditemukan commit baru pada API Repository dalam periode ini. README diperbarui untuk menambahkan rekap progres mingguan; pembaruan dokumentasi ini bukan implementasi backend.
+
+### Ringkasan Status API
+
+| Komponen | Status berdasarkan bukti repository |
+|---|---|
+| API Repository | Dibuat |
+| README backend | Tersedia |
+| Arsitektur Supabase | Direncanakan/didokumentasikan |
+| Model data sembilan entitas | Rancangan konseptual terdokumentasi |
+| Skema PostgreSQL dan migrasi | Belum terverifikasi |
+| Kebijakan RLS | Belum terverifikasi |
+| Supabase Storage bucket | Belum terverifikasi |
+| Endpoint/API backend | Belum terverifikasi |
+| Integrasi backend live | Belum terverifikasi |
+
+### Rencana Pencatatan Progres Berikutnya
+- Menjalankan task backend sesuai baseline dan persetujuan PM/pemilik proyek.
+- Menyimpan skema, migrasi, kebijakan RLS, dan dokumentasi API setelah benar-benar dibuat dan ditinjau.
+- Mencatat hasil pengujian dan bukti penerapan secara terpisah dari rancangan.
+- Memperbarui laporan mingguan berdasarkan commit dan hasil verifikasi aktual.
+
+---
+
 ## Status Pengembangan
 
 **Status saat ini: Repository telah dibuat dan README telah disiapkan. Implementasi backend serta penerapan Supabase belum diverifikasi.**
