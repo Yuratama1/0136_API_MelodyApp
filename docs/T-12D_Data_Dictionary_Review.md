@@ -253,7 +253,7 @@ Signed URLs are used for Catalog Audio; public URLs for Album Artwork and Artist
 
 | Item | Current status | Must be resolved before |
 |---|---|---|
-| UUID database function/default | TBD | Schema/migration implementation |
+| UUID database function/default | Resolved by D-18: `gen_random_uuid()` for database-generated table IDs; `users.id` mirrors `auth.users.id` | Schema/migration implementation |
 | Final names of three Storage buckets | TBD | Storage configuration |
 | Private audio read details | TBD | Storage policy and playback integration |
 | Signed URL expiry and refresh | TBD | Playback integration |
