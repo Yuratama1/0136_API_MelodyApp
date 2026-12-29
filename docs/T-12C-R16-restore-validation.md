@@ -159,7 +159,7 @@ The restored counts (zero) match the source archive. The empty target tables are
 | PostgreSQL 17.12 local runtime available | Version and connection query | PASS |
 | Restore account is non-superuser | Role query | PASS |
 | Owner role is separated from login role | Membership and privilege checks | PASS |
-| Target database was empty before restore | Pre-restore table query | PASS |
+| Target `public` schema had no tables before restore | Pre-restore `public` table query | PASS |
 | Tables are restored | Post-restore `pg_tables` query | PASS |
 | Table ownership is assigned to restore owner | `pg_tables.tableowner` query | PASS |
 | Constraints and composite foreign key are restored | `pg_constraint` query | PASS |
