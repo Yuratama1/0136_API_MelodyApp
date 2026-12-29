@@ -202,7 +202,7 @@ Planning requirements before setup:
 5. Enable Supabase Custom SMTP only after the owner reviews the sender/domain and confirms the action.
 6. Test signup confirmation, recovery, and email-change flows with controlled test accounts; verify delivery, redirects, and secure email-change behavior.
 
-**Status: PROVIDER CANDIDATE APPROVED; ACCOUNT/DOMAIN/SMTP CONFIGURATION NOT STARTED.** No account was created, no DNS changed, no credentials generated, and no Supabase setting changed.
+**Status: PROVIDER CANDIDATE APPROVED; ACCOUNT/DOMAIN/SMTP CONFIGURATION NOT STARTED.** Owner subsequently directed that no domain be used. Resend is therefore limited to owner-inbox testing unless a verified domain is later supplied. No account was created, no DNS changed, no credentials generated, and no Supabase setting changed.
 
 
 ### 10.7 Verified Resend SMTP Connection Parameters
@@ -224,6 +224,23 @@ Sources:
 - Supabase custom SMTP: https://supabase.com/docs/guides/auth/auth-smtp
 
 These values are recorded for planning only. Do not configure until the owner supplies/approves a verified sending domain and sender address. No credentials or provider settings have been changed.
+
+
+### 10.8 Owner Direction — No Custom Domain Available (29 December 2026)
+
+The Project Owner stated that Melody currently has no owned domain and does not want to acquire/use a domain for this setup. This is recorded as an operational constraint and direction; it does **not** silently amend the previously approved D-10 requirement for custom SMTP from the start.
+
+Impact:
+- Resend's shared test sender `onboarding@resend.dev` is restricted to sending test emails to the email address associated with the Resend account. It cannot deliver Melody authentication emails to arbitrary users without a verified sender domain.
+- Therefore, Resend without a verified domain is suitable only for a narrow owner-inbox smoke test, not for validating real signup/recovery/email-change delivery to Melody users.
+- Supabase's built-in SMTP can be used for limited development testing, but Supabase documents it as restricted to team-authorized recipient addresses and a low sending rate; it is not a production/general-user delivery solution.
+- No domain purchase, DNS change, Resend account setup, API key creation, or Supabase Auth setting change is authorized or performed.
+
+Decision needed before treating Auth SMTP readiness as resolved:
+1. Keep D-10 unchanged and defer user-facing Auth email testing/configuration until a verified sender domain is available; or
+2. Explicitly approve a documented scope change to defer the custom-SMTP-from-start requirement for the current development milestone, accepting the built-in SMTP limitations.
+
+Until that decision is made, custom SMTP readiness remains **BLOCKED / NOT CONFIGURED**. The existing D-10 baseline remains in force.
 
 ### 10.5 Auth Review Conclusion
 
