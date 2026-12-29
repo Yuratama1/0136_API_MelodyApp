@@ -183,6 +183,27 @@ D-10 requires custom SMTP from the start. The Email Templates overview confirms 
 
 The Security section screenshot shows all visible notification toggles OFF: Password changed, Email address changed, Phone number changed, Sign-in method linked/removed, and MFA method added/removed. These are security notification emails, not the signup email-confirmation requirement or the secure email-change confirmation setting. Their OFF state is recorded as an observation; D-10 does not explicitly require these notifications, so do not change them without a separate product/security decision.
 
+
+### 10.6 SMTP Provider Candidate — Resend (Owner-approved candidate, not configured)
+
+The Project Owner agreed to proceed with **Resend as the SMTP provider candidate** for Melody. This is a provider selection for evaluation/planning only; it is not authorization to create an account, verify a domain, generate credentials, or change Supabase Auth settings.
+
+Current public Resend information reviewed on 29 December 2026:
+- Free transactional tier: 3,000 emails/month, capped at 100 emails/day, with up to 3 verified domains.
+- SMTP relay is supported; Supabase lists Resend as a compatible custom SMTP provider and offers a guided partner integration.
+- Sending from a Melody-owned sender domain requires domain verification and appropriate DNS authentication records. The sender domain and sender address have not been selected.
+- Supabase's built-in SMTP is restricted to pre-authorized team addresses and currently has a 2 emails/hour limit; it is intended for non-production testing, not general user delivery.
+
+Planning requirements before setup:
+1. Owner chooses/controls a domain or approved sending subdomain and sender address.
+2. Verify Resend account/domain requirements and publish the provider's DNS records (SPF/DKIM; assess DMARC policy).
+3. Generate an SMTP/API credential in Resend and enter it only in Supabase Dashboard's protected SMTP form; never commit it to GitHub or share it in chat.
+4. Configure SMTP host/port/username and sender identity using Resend's current official values at setup time.
+5. Enable Supabase Custom SMTP only after the owner reviews the sender/domain and confirms the action.
+6. Test signup confirmation, recovery, and email-change flows with controlled test accounts; verify delivery, redirects, and secure email-change behavior.
+
+**Status: PROVIDER CANDIDATE APPROVED; ACCOUNT/DOMAIN/SMTP CONFIGURATION NOT STARTED.** No account was created, no DNS changed, no credentials generated, and no Supabase setting changed.
+
 ### 10.5 Auth Review Conclusion
 
 **Partially audited — configuration gaps confirmed.** Email provider, signup, email confirmation, and anonymous sign-in match the baseline. Custom SMTP is disabled, redirect URLs are empty, and the Site URL remains localhost. The secure email-change setting (`mailer_secure_email_change_enabled`) is unverified. Password recovery's Recovery email/template and redirect flow have not yet been tested; it should not be described as a separate confirmation toggle. Security notification toggles shown in the Dashboard are all OFF; these are distinct from authentication confirmations and are not mandated by D-10.
