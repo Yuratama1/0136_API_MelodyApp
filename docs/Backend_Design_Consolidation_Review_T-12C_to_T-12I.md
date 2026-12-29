@@ -1,7 +1,7 @@
 # Backend Design Consolidation and Review — T-12C to T-12I
 
 **Project:** Melody — Aplikasi Katalog dan Pemutar Musik Berbasis Mobile  
-**Status:** DRAFT FOR PROJECT OWNER REVIEW  
+**Status:** ACCEPTED BY PROJECT OWNER — DESIGN DOCUMENTATION  
 **Review date:** 29 December 2026  
 **Purpose:** Consolidate backend design artifacts, GitHub review state, consistency findings, and gates before implementation  
 **Governing baseline:** Locked SRS Melody v0.1, accepted T-11B design baseline, and approved technical decisions
@@ -13,8 +13,8 @@ T-12C through T-12I have produced a set of backend preparation and design docume
 Current recommendation:
 1. Preserve SRS v0.1 and T-11B as governing baselines.
 2. Review the open design PRs and resolve the findings in this document.
-3. Obtain explicit Project Owner acceptance for each design document.
-4. Only then prepare implementation tasks with exact scope, migration/file targets, test plans, and approval boundaries.
+3. Project Owner accepted T-12D through T-12I on 29 December 2026, with no additional notes.
+4. Prepare bounded implementation task proposals with exact scope, migration/file targets, test plans, and approval boundaries; implementation still requires separate authorization.
 
 No SQL, migration, Auth trigger, RLS policy, Storage bucket, source-code integration, or Supabase configuration is authorized by this consolidation document.
 
@@ -39,12 +39,12 @@ Snapshot retrieved on 29 December 2026:
 | PR | Task/artifact | Current GitHub state | Review evidence | PM interpretation |
 |---|---|---|---|---|
 | #1 | T-12C-R16 Restore Validation | Closed, merged | No review submission recorded | Documentation is in main; scope remains limited to the tested archive |
-| #2 | T-12D Data Dictionary | Open; mergeable; clean | 0 reviews, 0 review threads, 0 comments | Awaiting Project Owner review/acceptance |
-| #3 | T-12E Constraints and Index Strategy | Open; mergeable; clean | 0 reviews, 0 review threads, 0 comments | Awaiting Project Owner review/acceptance |
-| #4 | T-12F Auth/Profile Provisioning | Open; mergeable; clean | 0 reviews, 0 review threads, 0 comments | Awaiting Project Owner review/acceptance |
-| #5 | T-12G RLS Policy Specification | Open; mergeable; clean | 0 reviews, 0 review threads, 0 comments | Awaiting Project Owner review/acceptance |
-| #6 | T-12H Storage/File Access | Open; mergeable; clean | 0 reviews, 0 review threads, 0 comments | Awaiting Project Owner review/acceptance |
-| #7 | T-12I Backend Readiness | Open; mergeable; clean | 0 reviews, 0 review threads, 0 comments | Awaiting Project Owner review/acceptance |
+| #2 | T-12D Data Dictionary | Open; mergeable; clean | Owner acceptance recorded in this document | Design accepted; PR merge pending separate authorization |
+| #3 | T-12E Constraints and Index Strategy | Open; mergeable; clean | Owner acceptance recorded in this document | Design accepted; PR merge pending separate authorization |
+| #4 | T-12F Auth/Profile Provisioning | Open; mergeable; clean | Owner acceptance recorded in this document | Design accepted with TBDs retained; PR merge pending separate authorization |
+| #5 | T-12G RLS Policy Specification | Open; mergeable; clean | Owner acceptance recorded in this document | Design accepted with security TBDs retained; PR merge pending separate authorization |
+| #6 | T-12H Storage/File Access | Open; mergeable; clean | Owner acceptance recorded in this document | Design accepted with Storage TBDs retained; PR merge pending separate authorization |
+| #7 | T-12I Backend Readiness | Open; mergeable; clean | Owner acceptance recorded in this document | Readiness document accepted; PR merge pending separate authorization |
 
 **Important GitHub status correction:** The latest API snapshot reports PRs #2–#7 as `mergeable=true` and `mergeable_state=clean`. Earlier messages reported `mergeable=false`; that was a prior/inconclusive snapshot and is superseded by this later API check. Mergeability only indicates GitHub sees no current merge conflict; it is not review approval or authorization to merge.
 
@@ -77,7 +77,7 @@ These artifacts are related but are not all implementation-ready. T-12I is a rea
 - Playlist and favorites junction composite primary keys remain unchanged.
 - `users.avatar` remains optional; its exact representation and access mapping are unresolved.
 
-**Review note:** T-12D's final owner acceptance is not recorded in the current PR. T-12E should be accepted only after checking its references against the final accepted T-12D.
+**Review note:** Project Owner accepted T-12D through T-12I on 29 December 2026. T-12E's dependency on T-12D was checked as part of the combined review.
 
 ### 5.2 Composite foreign key and deletion behavior
 
@@ -202,12 +202,12 @@ Each gate must be broken into bounded tasks with exact files/migrations, precond
 ### PM recommendation
 
 - Keep SRS v0.1 and T-11B unchanged.
-- Review and accept each design document individually after the Project Owner has inspected its content.
-- Resolve C-01–C-19 according to the implementation gate they block; do not force all decisions prematurely if a task does not depend on them.
+- T-12D through T-12I are accepted as design/documentation baselines by the Project Owner on 29 December 2026.
+- Preserve C-01–C-19 as open implementation decisions; resolve each according to the gate it blocks, without forcing unrelated decisions prematurely.
 - Do not merge PRs solely because they are mergeable.
 - Do not begin schema/Auth/RLS/Storage implementation until the Project Owner explicitly approves the specific implementation task.
 
-**Disposition:** READY FOR PROJECT OWNER REVIEW; NOT YET ACCEPTED.
+**Disposition:** ACCEPTED BY PROJECT OWNER on 29 December 2026. T-12F/T-12G/T-12H retain their documented TBDs and implementation gates; acceptance does not mean implementation-ready.
 
 ## 10. Acceptance Criteria
 
@@ -237,3 +237,4 @@ Each action requires explicit Project Owner approval in its own bounded task.
 | Version | Description |
 |---|---|
 | v0.1 | Initial consolidation review for T-12C–T-12I and Project Owner decision |
+| v0.2 | Recorded Project Owner acceptance of T-12D–T-12I on 29 December 2026; implementation TBDs and authorization boundaries retained |
