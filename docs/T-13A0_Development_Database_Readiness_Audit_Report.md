@@ -160,7 +160,7 @@ A read-only manual review was completed from Project Owner-provided screenshots 
 | Email provider | Enabled | Required provider is available |
 | Other visible OAuth providers | Disabled | No additional provider is required by the current scope |
 
-The screenshots do not expose the Auth service configuration fields needed to verify `mailer_secure_email_change_enabled`. That setting remains **NOT VERIFIED**. Password recovery is an email action/template and application redirect flow, not a standalone confirmation toggle equivalent to signup confirmation; the Recovery template and recovery redirect flow still need an end-to-end check.
+The additional Dashboard screenshots show the Email Templates overview and Security notification toggles. The Email Templates page states that custom SMTP must be configured before templates can be edited; individual template content therefore remains unreviewed. The available screenshot does not expose the Auth service field `mailer_secure_email_change_enabled`, so secure email-change configuration remains **NOT VERIFIED**. Password recovery is an email action/template and application redirect flow, not a standalone confirmation toggle equivalent to signup confirmation; the Recovery template and recovery redirect flow still need an end-to-end check.
 
 ### 10.2 URL Configuration
 
@@ -177,11 +177,15 @@ The exact Android callback URI and any development/production redirect origins m
 |---|---|---|
 | Enable custom SMTP | OFF | Does not match D-10 |
 
-D-10 requires custom SMTP from the start. No provider, sender identity, or SMTP credential values were visible or collected. Credentials must not be shared in screenshots or chat.
+D-10 requires custom SMTP from the start. The Email Templates overview confirms templates are currently locked behind custom SMTP setup. No provider, sender identity, or SMTP credential values were visible or collected. Credentials must not be shared in screenshots or chat.
 
-### 10.4 Auth Review Conclusion
+### 10.4 Security Notification Toggles
 
-**Partially audited — configuration gaps confirmed.** Email provider, signup, email confirmation, and anonymous sign-in match the baseline. Custom SMTP is disabled, redirect URLs are empty, and the Site URL remains localhost. The secure email-change setting (`mailer_secure_email_change_enabled`) is unverified. Password recovery's Recovery email/template and redirect flow have not yet been tested; it should not be described as a separate confirmation toggle.
+The Security section screenshot shows all visible notification toggles OFF: Password changed, Email address changed, Phone number changed, Sign-in method linked/removed, and MFA method added/removed. These are security notification emails, not the signup email-confirmation requirement or the secure email-change confirmation setting. Their OFF state is recorded as an observation; D-10 does not explicitly require these notifications, so do not change them without a separate product/security decision.
+
+### 10.5 Auth Review Conclusion
+
+**Partially audited — configuration gaps confirmed.** Email provider, signup, email confirmation, and anonymous sign-in match the baseline. Custom SMTP is disabled, redirect URLs are empty, and the Site URL remains localhost. The secure email-change setting (`mailer_secure_email_change_enabled`) is unverified. Password recovery's Recovery email/template and redirect flow have not yet been tested; it should not be described as a separate confirmation toggle. Security notification toggles shown in the Dashboard are all OFF; these are distinct from authentication confirmations and are not mandated by D-10.
 
 No Auth, URL, or SMTP setting was modified. T-13B implementation must remain blocked until the owner approves the exact redirect/callback design and SMTP provider setup, and the remaining email-flow settings are verified.
 
@@ -220,7 +224,8 @@ The security issue endpoint's empty list does not override the explicit critical
 - [x] Migration history availability checked.
 - [x] Dashboard screenshots reviewed for signup, Email provider, email confirmation, anonymous sign-in, Site URL, redirect allowlist, and custom SMTP toggle.
 - [ ] Secure email-change setting (`mailer_secure_email_change_enabled`) verified.
-- [ ] Recovery email/template and password-reset redirect flow verified end-to-end.
+- [ ] Recovery email/template and password-reset redirect flow verified end-to-end (templates currently locked until custom SMTP setup).
+- [x] Security notification toggle states recorded as OFF; no changes made.
 - [ ] Exact Android callback/deep-link URI and redirect origins approved.
 - [x] Findings compared with accepted baseline and recorded.
 - [x] No Auth user data or secrets exposed.
