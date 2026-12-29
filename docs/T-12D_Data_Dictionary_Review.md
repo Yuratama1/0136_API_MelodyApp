@@ -115,7 +115,7 @@ Constraints and behavior:
 |---|---|---|---|
 | `playlist_id` | UUID | NOT NULL | FK to `playlists.id` |
 | `song_id` | UUID | NOT NULL | FK to `songs.id` |
-| `added_at` | TIMESTAMPTZ | NOT NULL | Time added |
+| `added_at` | TIMESTAMPTZ | NOT NULL | Time added; default `now()` |
 | `position` | INTEGER | NOT NULL | Must be greater than zero |
 
 Constraints and behavior:
@@ -143,7 +143,7 @@ Constraints and behavior:
 | `id` | UUID | NOT NULL | PK; database-generated UUID |
 | `user_id` | UUID | NOT NULL | FK to `users.id` |
 | `song_id` | UUID | NOT NULL | FK to `songs.id` |
-| `played_at` | TIMESTAMPTZ | NOT NULL | Time playback was recorded |
+| `played_at` | TIMESTAMPTZ | NOT NULL | Time playback was recorded; default `now()` |
 
 Constraints and behavior:
 - Repeated plays are allowed; no uniqueness constraint on user/song.
@@ -214,7 +214,7 @@ The composite FK ensures that when a Song has an Album, the Song's primary Artis
 - Database-generated UUID applies to table-generated IDs; `users.id` instead equals `auth.users.id`.
 - Database-generated UUIDs use `gen_random_uuid()` (D-18); `users.id` remains identical to `auth.users.id` and is not independently generated.
 - `users.role` defaults to `user`.
-- `users.created_at` and `songs.created_at` default to `now()`.
+- `users.created_at`, `songs.created_at`, `playlist_songs.added_at`, and `play_history.played_at` default to `now()`.
 - Other defaults must not be invented beyond the SRS/T-11B baseline.
 
 ## 6. RLS consistency summary
