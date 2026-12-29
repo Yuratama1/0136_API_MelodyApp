@@ -145,11 +145,45 @@ The extension inventory included installed `pgcrypto` (1.3), `uuid-ossp` (1.1), 
 
 An empty migration list indicates that the Supabase migration-history API currently reports no migrations. It does not independently prove that no manual SQL changes have ever been made; observed tables and constraints demonstrate existing database objects.
 
-## 10. Auth Configuration
+## 10. Auth Configuration — Dashboard Evidence Review (29 December 2026)
 
-Auth provider settings, email confirmation, password reset, email-change confirmation, anonymous sign-in, SMTP presence, and redirect origins were not retrieved by the available read-only calls in this audit.
+A read-only manual review was completed from Project Owner-provided screenshots of the Supabase Dashboard for the verified `melody-development` project. No settings were changed.
 
-**Status: UNKNOWN / NOT AUDITED.** Do not infer Auth configuration from the database table inventory. A separate read-only Dashboard review is required before Auth implementation.
+### 10.1 Sign-in / Providers
+
+| Setting | Observed state | Assessment |
+|---|---|---|
+| Allow new users to sign up | ON | Consistent with public user registration |
+| Allow manual linking | OFF | No current Melody requirement identified |
+| Allow anonymous sign-ins | OFF | Matches D-10 |
+| Confirm email | ON | Matches D-10 |
+| Email provider | Enabled | Required provider is available |
+| Other visible OAuth providers | Disabled | No additional provider is required by the current scope |
+
+The screenshot does not establish the state of password-reset confirmation or email-change confirmation. Those remain **NOT VERIFIED**.
+
+### 10.2 URL Configuration
+
+| Setting | Observed state | Assessment |
+|---|---|---|
+| Site URL | `http://localhost:3000` | Development placeholder; not yet validated for Melody Android auth flows |
+| Redirect URLs | Empty | Callback/deep-link allowlist has not been configured |
+
+The exact Android callback URI and any development/production redirect origins must be defined from the approved Android authentication flow before configuration. Do not invent or add a URI based on assumption. The current empty allowlist is a readiness gap for redirect-based confirmation/recovery flows.
+
+### 10.3 SMTP
+
+| Setting | Observed state | Assessment |
+|---|---|---|
+| Enable custom SMTP | OFF | Does not match D-10 |
+
+D-10 requires custom SMTP from the start. No provider, sender identity, or SMTP credential values were visible or collected. Credentials must not be shared in screenshots or chat.
+
+### 10.4 Auth Review Conclusion
+
+**Partially audited — configuration gaps confirmed.** Email provider, signup, email confirmation, and anonymous sign-in match the baseline. Custom SMTP is disabled, redirect URLs are empty, and the Site URL remains localhost. Password-reset confirmation and email-change confirmation are still unverified.
+
+No Auth, URL, or SMTP setting was modified. T-13B implementation must remain blocked until the owner approves the exact redirect/callback design and SMTP provider setup, and the remaining email-flow settings are verified.
 
 ## 11. Supabase Issue/Linter Results
 
@@ -171,7 +205,7 @@ The security issue endpoint's empty list does not override the explicit critical
 | A0-05 | No Storage buckets configured | High feature readiness gap | Resolve bucket names and setup under T-13D |
 | A0-06 | Migration history empty | High migration governance gap | Establish versioned migration baseline only after review |
 | A0-07 | Composite FK lacks covering index | Low performance advisory | Evaluate against query-driven strategy; do not add blindly |
-| A0-08 | Auth settings not audited | Unknown / high dependency | Complete separate Dashboard review before T-13B |
+| A0-08 | Auth partially audited: custom SMTP OFF, redirect allowlist empty, Site URL localhost; password-reset/email-change confirmation unverified | High Auth readiness gap | Define approved Android callback URLs, configure SMTP under owner authorization, and verify remaining email-flow settings before T-13B |
 | A0-09 | Existing objects have no defaults on observed ID columns | Design mismatch / migration concern | Reconcile with D-02/D-18 before migration |
 | A0-10 | Table grants include broad non-DML privileges for client roles | Security-hardening concern | Inspect effective privileges and define minimum grants in T-13C |
 
@@ -184,7 +218,9 @@ The security issue endpoint's empty list does not override the explicit critical
 - [x] Grants metadata inventory completed.
 - [x] Storage bucket inventory completed.
 - [x] Migration history availability checked.
-- [ ] Auth configuration reviewed — unavailable through the read-only project calls used.
+- [x] Dashboard screenshots reviewed for signup, Email provider, email confirmation, anonymous sign-in, Site URL, redirect allowlist, and custom SMTP toggle.
+- [ ] Password-reset confirmation and email-change confirmation verified.
+- [ ] Exact Android callback/deep-link URI and redirect origins approved.
 - [x] Findings compared with accepted baseline and recorded.
 - [x] No Auth user data or secrets exposed.
 - [x] No write operation or configuration change performed.
@@ -194,11 +230,12 @@ The security issue endpoint's empty list does not override the explicit critical
 
 1. Keep current database unchanged while the audit report is reviewed.
 2. Review and merge the T-13A0 protocol/report documentation PRs if accepted by the Project Owner.
-3. Complete the missing Auth Dashboard configuration review through a read-only session.
-4. Prepare a bounded T-13A schema-baseline migration task with exact table/column/constraint definitions, migration ordering, tests, and rollback/forward-fix plan.
-5. Prepare a separate T-13C RLS/privilege task. Do not enable RLS without the complete approved policies and access tests.
-6. Prepare T-13D Storage task after bucket names and lifecycle decisions are resolved.
-7. Obtain explicit Project Owner approval for each implementation task before applying any migration or configuration.
+3. Verify password-reset and email-change confirmation settings, then obtain owner approval for the exact Android callback/deep-link URI and redirect origins.
+4. Prepare the custom SMTP configuration plan; do not enable it or enter credentials until provider/sender details and owner authorization are available.
+5. Prepare a bounded T-13A schema-baseline migration task with exact table/column/constraint definitions, migration ordering, tests, and rollback/forward-fix plan.
+6. Prepare a separate T-13C RLS/privilege task. Do not enable RLS without the complete approved policies and access tests.
+7. Prepare T-13D Storage task after bucket names and lifecycle decisions are resolved.
+8. Obtain explicit Project Owner approval for each implementation task before applying any migration or configuration.
 
 ## 15. Authorization Boundary and Audit Conclusion
 
