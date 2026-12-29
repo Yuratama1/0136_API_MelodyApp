@@ -212,7 +212,7 @@ The composite FK ensures that when a Song has an Album, the Song's primary Artis
 ### Defaults and UUID
 
 - Database-generated UUID applies to table-generated IDs; `users.id` instead equals `auth.users.id`.
-- Exact UUID function/default remains TBD.
+- Database-generated UUIDs use `gen_random_uuid()` (D-18); `users.id` remains identical to `auth.users.id` and is not independently generated.
 - `users.role` defaults to `user`.
 - `users.created_at` and `songs.created_at` default to `now()`.
 - Other defaults must not be invented beyond the SRS/T-11B baseline.
