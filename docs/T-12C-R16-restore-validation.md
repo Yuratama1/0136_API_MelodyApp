@@ -8,7 +8,7 @@
 
 ## 1. Objective
 
-Verify that the PostgreSQL 17.12 local environment can restore the available schema-only public backup from the Supabase development database into a disposable local database using a non-superuser restore account.
+Verify that the PostgreSQL 17.12 local environment can restore the available public-schema backup (including table-data sections, which were found to contain zero rows) from the Supabase development database into a disposable local database using a non-superuser restore account.
 
 This test validates restoration of the objects and contents actually present in the archive. It does not establish that a full Supabase project backup can be restored.
 
