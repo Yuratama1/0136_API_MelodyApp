@@ -1,0 +1,213 @@
+# T-13A0 — Development Database Readiness Audit Report
+
+**Project:** Melody — Aplikasi Katalog dan Pemutar Musik Berbasis Mobile  
+**Task:** T-13A0  
+**Audit date:** 29 December 2026  
+**Status:** READ-ONLY AUDIT EXECUTED — PM REVIEW REQUIRED  
+**Target verified:** `melody-development` / `bjmwhpnncghptxzwlyus`  
+**Database:** PostgreSQL 17.12, region `ap-southeast-1` (Singapore)  
+**Repository:** `Yuratama1/0136_API_MelodyApp`  
+**Baseline:** Locked SRS v0.1, accepted T-11B, approved D-01–D-28, accepted T-12D–T-12I
+
+## 1. Executive Summary
+
+The read-only audit connected to the approved `melody-development` Supabase project and verified its identity. The public schema is not yet at the accepted nine-table baseline: only `albums` and `songs` were found, with five columns in total. Both tables have zero rows.
+
+**Critical security finding:** RLS is disabled on both public tables, and no policies were found in `public` or `storage`. Supabase's table inventory explicitly warns that these tables are exposed to the `anon` and `authenticated` roles through Supabase client libraries according to their table privileges. Do not use these tables from the application until RLS and appropriate policies are implemented and verified.
+
+No remediation was applied. Enabling RLS without policies would block intended client access, so this report does not apply the suggested ALTER statements.
+
+Other findings:
+- Supabase migration history returned an empty list.
+- No Storage buckets are configured.
+- The composite Song–Album–Artist foreign key exists and exactly uses column-specific `ON DELETE SET NULL (album_id)`.
+- The composite referenced unique key and primary keys exist.
+- The Song composite FK has no covering index; Supabase linter reports one unindexed FK.
+- Auth settings were not inspected through the available read-only project tools and remain unknown.
+- No table rows were read or changed.
+
+## 2. Scope, Method, and Safety
+
+Read-only operations performed:
+- Listed Supabase projects and verified the approved project reference.
+- Retrieved project status and PostgreSQL version.
+- Listed public tables with verbose metadata.
+- Listed non-system schemas at table-metadata level.
+- Listed database migration history and extensions.
+- Executed SELECT-only catalog/information_schema queries for public columns, constraints, indexes, RLS flags, policies, grants, and Storage bucket metadata.
+- Retrieved Supabase project issue/linter summaries.
+
+No DDL, DML, GRANT/REVOKE, migration, Auth update, Storage mutation, or deployment was performed. No Auth user rows, credentials, secrets, or Storage object contents were retrieved.
+
+## 3. Project Identity
+
+| Field | Observed |
+|---|---|
+| Project name | `melody-development` |
+| Project ref | `bjmwhpnncghptxzwlyus` |
+| Region | `ap-southeast-1` (Singapore) |
+| Status | `ACTIVE_HEALTHY` |
+| PostgreSQL | `17.12.0.012` / engine 17 |
+| Created | 26 December 2026 |
+
+The unrelated project `supabase-celeste-tree` (`tryhyhkrxozizikvixex`) was not queried for database metadata or modified.
+
+## 4. Public Schema Inventory
+
+Observed public tables:
+
+| Table | Observed columns | Rows | RLS |
+|---|---:|---:|---|
+| `albums` | 2 | 0 | Disabled |
+| `songs` | 3 | 0 | Disabled |
+| **Total** | **5** | **0** | **Both disabled** |
+
+Observed columns:
+
+| Table | Column | Type | Nullable | Default |
+|---|---|---|---|---|
+| albums | id | uuid | No | None |
+| albums | artist_id | uuid | No | None |
+| songs | id | uuid | No | None |
+| songs | album_id | uuid | Yes | None |
+| songs | artist_id | uuid | No | None |
+
+The accepted baseline contains nine tables and 41 columns. The following seven baseline tables were not found in `public`:
+- `users`
+- `artists`
+- `genres`
+- `playlists`
+- `playlist_songs`
+- `favorites`
+- `play_history`
+
+The two existing tables also have incomplete column sets compared with the accepted data dictionary. In particular, required catalog fields such as album title and song title/duration/audio path are not present in the observed inventory.
+
+The table inventory reported zero rows in both public tables. No row contents were queried.
+
+## 5. Constraints and Indexes
+
+Observed constraints:
+
+| Table | Constraint | Definition |
+|---|---|---|
+| albums | `albums_pkey` | `PRIMARY KEY (id)` |
+| albums | `albums_id_artist_id_key` | `UNIQUE (id, artist_id)` |
+| songs | `songs_pkey` | `PRIMARY KEY (id)` |
+| songs | `fk_songs_albums_artist` | `FOREIGN KEY (album_id, artist_id) REFERENCES albums(id, artist_id) ON DELETE SET NULL (album_id)` |
+
+The composite FK behavior matches the approved design: deleting an Album sets only `songs.album_id` to NULL and preserves `songs.artist_id`.
+
+Observed indexes:
+- `albums_pkey`
+- `albums_id_artist_id_key`
+- `songs_pkey`
+
+Supabase linter reported one unindexed foreign key: `public.songs.fk_songs_albums_artist`. This is a performance advisory, not a reason to create an index without confirming query needs and applying the approved query-driven index strategy.
+
+## 6. RLS and Policies — Critical
+
+| Table | RLS enabled | FORCE RLS |
+|---|---:|---:|
+| public.albums | No | No |
+| public.songs | No | No |
+
+No policies were returned for schemas `public` or `storage`.
+
+Supabase classified the disabled RLS condition as **critical** and warned that `public.albums` and `public.songs` are exposed to `anon` and `authenticated` roles through Supabase client libraries according to table privileges.
+
+**Required action:** Treat both tables as blocked from application use until a separately approved RLS implementation task provides and tests the correct policies. Do not apply `ENABLE ROW LEVEL SECURITY` alone: with no policies, client access will be denied, and the full catalog policy design has not yet been deployed.
+
+Reference: [Supabase Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security)
+
+## 7. Grants and Privileges
+
+The metadata query returned grants for `anon`, `authenticated`, `postgres`, and `service_role` on the two public tables. The observed grants for `anon` and `authenticated` include `REFERENCES`, `TRIGGER`, and `TRUNCATE`; no SELECT/INSERT/UPDATE/DELETE grant for those roles appeared in the returned rows.
+
+This grant inventory is not a complete effective-permission proof. Effective access also depends on inherited role membership, schema privileges, function execution, PostgREST exposure, and other configuration. RLS-disabled exposure warning remains critical and must not be dismissed based only on this partial table-grant output.
+
+## 8. Storage
+
+The query of `storage.buckets` returned no bucket rows.
+
+Therefore the three approved logical Storage categories have not been provisioned:
+- Catalog Audio (private)
+- Album Artwork (public)
+- Artist Images (public)
+
+No bucket or object was created, read, or modified.
+
+## 9. Migration History and Extensions
+
+Supabase migration history returned an empty list.
+
+The extension inventory included installed `pgcrypto` (1.3), `uuid-ossp` (1.1), and `pg_stat_statements` (1.11), among others. This is inventory only; no extension was enabled or modified during the audit.
+
+An empty migration list indicates that the Supabase migration-history API currently reports no migrations. It does not independently prove that no manual SQL changes have ever been made; observed tables and constraints demonstrate existing database objects.
+
+## 10. Auth Configuration
+
+Auth provider settings, email confirmation, password reset, email-change confirmation, anonymous sign-in, SMTP presence, and redirect origins were not retrieved by the available read-only calls in this audit.
+
+**Status: UNKNOWN / NOT AUDITED.** Do not infer Auth configuration from the database table inventory. A separate read-only Dashboard review is required before Auth implementation.
+
+## 11. Supabase Issue/Linter Results
+
+The project issue query reported:
+- Security check: complete, no issues returned by the issue endpoint.
+- Performance check: complete, one info-level issue — unindexed FK on `public.songs`.
+- Health check: complete, no issue returned in the response.
+
+The security issue endpoint's empty list does not override the explicit critical RLS-disabled advisory returned by table inventory. The RLS advisory is retained as a critical finding in this report.
+
+## 12. Drift and Risk Register
+
+| ID | Finding | Risk | PM recommendation |
+|---|---|---|---|
+| A0-01 | Only 2 of 9 public baseline tables exist | Critical functional/schema gap | Plan baseline migration after owner approval |
+| A0-02 | Only 5 of 41 expected columns observed | Critical functional/schema gap | Reconcile exact data dictionary before migration |
+| A0-03 | RLS disabled on albums and songs | Critical security risk | Block app use; prepare RLS implementation with complete policies and negative tests |
+| A0-04 | No public/storage policies returned | High security/configuration gap | Implement only under T-13C/T-13D approved task |
+| A0-05 | No Storage buckets configured | High feature readiness gap | Resolve bucket names and setup under T-13D |
+| A0-06 | Migration history empty | High migration governance gap | Establish versioned migration baseline only after review |
+| A0-07 | Composite FK lacks covering index | Low performance advisory | Evaluate against query-driven strategy; do not add blindly |
+| A0-08 | Auth settings not audited | Unknown / high dependency | Complete separate Dashboard review before T-13B |
+| A0-09 | Existing objects have no defaults on observed ID columns | Design mismatch / migration concern | Reconcile with D-02/D-18 before migration |
+| A0-10 | Table grants include broad non-DML privileges for client roles | Security-hardening concern | Inspect effective privileges and define minimum grants in T-13C |
+
+## 13. Acceptance Criteria Status
+
+- [x] Exact approved project identity independently confirmed.
+- [x] Accessible public table/column inventory completed.
+- [x] Constraint/index inventory completed.
+- [x] RLS and policy inventory completed for public/storage.
+- [x] Grants metadata inventory completed.
+- [x] Storage bucket inventory completed.
+- [x] Migration history availability checked.
+- [ ] Auth configuration reviewed — unavailable through the read-only project calls used.
+- [x] Findings compared with accepted baseline and recorded.
+- [x] No Auth user data or secrets exposed.
+- [x] No write operation or configuration change performed.
+- [ ] PM final review and Project Owner acceptance of audit findings pending.
+
+## 14. Recommended Next Steps
+
+1. Keep current database unchanged while the audit report is reviewed.
+2. Review and merge the T-13A0 protocol/report documentation PRs if accepted by the Project Owner.
+3. Complete the missing Auth Dashboard configuration review through a read-only session.
+4. Prepare a bounded T-13A schema-baseline migration task with exact table/column/constraint definitions, migration ordering, tests, and rollback/forward-fix plan.
+5. Prepare a separate T-13C RLS/privilege task. Do not enable RLS without the complete approved policies and access tests.
+6. Prepare T-13D Storage task after bucket names and lifecycle decisions are resolved.
+7. Obtain explicit Project Owner approval for each implementation task before applying any migration or configuration.
+
+## 15. Authorization Boundary and Audit Conclusion
+
+This audit was read-only. It does not authorize:
+- Applying migrations or changing database schema.
+- Enabling RLS or changing policies/grants.
+- Creating Storage buckets or uploading objects.
+- Changing Auth/SMTP/project settings.
+- Inserting, updating, or deleting data.
+- Deploying or modifying Android source code.
+
+**Conclusion:** The approved Supabase project is reachable and its current database is an incomplete scaffold, not the accepted Melody backend baseline. The most urgent blocker is disabled RLS on both existing public tables. Database baseline migration, RLS, Storage, and Auth work must be planned as separate bounded tasks and authorized before implementation.
