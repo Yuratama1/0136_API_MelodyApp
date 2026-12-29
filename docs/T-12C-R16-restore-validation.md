@@ -27,6 +27,8 @@ This test validates restoration of the objects and contents actually present in 
 
 The archive TOC contained two tables (`albums`, `songs`), their table-data entries, constraints, schema metadata, ACL entries, and default ACL entries.
 
+**Archive integrity:** SHA-256 recorded before restore: `ffe88bdf63510f52f04497f811ba1801cd9e9ffd2731a9c4f326b0c8409df051`. The same SHA-256 was recalculated after the restore test on 2026-12-29, confirming the archive file remained byte-for-byte unchanged.
+
 **Scope limitation:** this archive is not a full Supabase backup. It does not represent Supabase Auth, Storage configuration or file bytes, project settings, or other schemas/services not included in the public-schema dump.
 
 ## 3. Local test environment
