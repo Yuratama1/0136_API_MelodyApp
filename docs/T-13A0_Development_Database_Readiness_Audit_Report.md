@@ -204,6 +204,27 @@ Planning requirements before setup:
 
 **Status: PROVIDER CANDIDATE APPROVED; ACCOUNT/DOMAIN/SMTP CONFIGURATION NOT STARTED.** No account was created, no DNS changed, no credentials generated, and no Supabase setting changed.
 
+
+### 10.7 Verified Resend SMTP Connection Parameters
+
+Official Resend SMTP documentation was checked on 29 December 2026:
+- SMTP host: `smtp.resend.com`
+- Recommended secure port: `465` (SMTPS). Resend also documents STARTTLS ports `587` and `2587`.
+- SMTP username: `resend`
+- SMTP password: a Resend API key (create a dedicated key for this integration; never commit or paste it into chat).
+- Sender address: must use a verified sending domain; `onboarding@resend.dev` is a Resend-provided testing sender and is not the planned Melody production identity.
+
+Resend Free quota confirmed in its official quota documentation: 3,000 transactional emails/month, 100/day, and up to 3 verified domains. Sent and received email count toward the quota. A quota-exceeded send is rejected with HTTP 429 and is not automatically queued for later delivery.
+
+Supabase's current SMTP documentation states the built-in SMTP is restricted to team-authorized recipient addresses and 2 emails/hour; custom SMTP works on the Free plan. Enabling custom SMTP through Dashboard changes the email rate limit to 30 messages/hour (this is a separate Supabase Auth rate limit from Resend's own quota).
+
+Sources:
+- Resend SMTP: https://resend.com/changelog/smtp-service
+- Resend quotas: https://resend.com/docs/knowledge-base/account-quotas-and-limits
+- Supabase custom SMTP: https://supabase.com/docs/guides/auth/auth-smtp
+
+These values are recorded for planning only. Do not configure until the owner supplies/approves a verified sending domain and sender address. No credentials or provider settings have been changed.
+
 ### 10.5 Auth Review Conclusion
 
 **Partially audited — configuration gaps confirmed.** Email provider, signup, email confirmation, and anonymous sign-in match the baseline. Custom SMTP is disabled, redirect URLs are empty, and the Site URL remains localhost. The secure email-change setting (`mailer_secure_email_change_enabled`) is unverified. Password recovery's Recovery email/template and redirect flow have not yet been tested; it should not be described as a separate confirmation toggle. Security notification toggles shown in the Dashboard are all OFF; these are distinct from authentication confirmations and are not mandated by D-10.
