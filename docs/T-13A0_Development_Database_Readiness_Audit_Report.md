@@ -160,7 +160,7 @@ A read-only manual review was completed from Project Owner-provided screenshots 
 | Email provider | Enabled | Required provider is available |
 | Other visible OAuth providers | Disabled | No additional provider is required by the current scope |
 
-The screenshot does not establish the state of password-reset confirmation or email-change confirmation. Those remain **NOT VERIFIED**.
+The screenshots do not expose the Auth service configuration fields needed to verify `mailer_secure_email_change_enabled`. That setting remains **NOT VERIFIED**. Password recovery is an email action/template and application redirect flow, not a standalone confirmation toggle equivalent to signup confirmation; the Recovery template and recovery redirect flow still need an end-to-end check.
 
 ### 10.2 URL Configuration
 
@@ -181,7 +181,7 @@ D-10 requires custom SMTP from the start. No provider, sender identity, or SMTP 
 
 ### 10.4 Auth Review Conclusion
 
-**Partially audited — configuration gaps confirmed.** Email provider, signup, email confirmation, and anonymous sign-in match the baseline. Custom SMTP is disabled, redirect URLs are empty, and the Site URL remains localhost. Password-reset confirmation and email-change confirmation are still unverified.
+**Partially audited — configuration gaps confirmed.** Email provider, signup, email confirmation, and anonymous sign-in match the baseline. Custom SMTP is disabled, redirect URLs are empty, and the Site URL remains localhost. The secure email-change setting (`mailer_secure_email_change_enabled`) is unverified. Password recovery's Recovery email/template and redirect flow have not yet been tested; it should not be described as a separate confirmation toggle.
 
 No Auth, URL, or SMTP setting was modified. T-13B implementation must remain blocked until the owner approves the exact redirect/callback design and SMTP provider setup, and the remaining email-flow settings are verified.
 
@@ -219,7 +219,8 @@ The security issue endpoint's empty list does not override the explicit critical
 - [x] Storage bucket inventory completed.
 - [x] Migration history availability checked.
 - [x] Dashboard screenshots reviewed for signup, Email provider, email confirmation, anonymous sign-in, Site URL, redirect allowlist, and custom SMTP toggle.
-- [ ] Password-reset confirmation and email-change confirmation verified.
+- [ ] Secure email-change setting (`mailer_secure_email_change_enabled`) verified.
+- [ ] Recovery email/template and password-reset redirect flow verified end-to-end.
 - [ ] Exact Android callback/deep-link URI and redirect origins approved.
 - [x] Findings compared with accepted baseline and recorded.
 - [x] No Auth user data or secrets exposed.
@@ -230,7 +231,7 @@ The security issue endpoint's empty list does not override the explicit critical
 
 1. Keep current database unchanged while the audit report is reviewed.
 2. Review and merge the T-13A0 protocol/report documentation PRs if accepted by the Project Owner.
-3. Verify password-reset and email-change confirmation settings, then obtain owner approval for the exact Android callback/deep-link URI and redirect origins.
+3. Verify the secure email-change setting, inspect the Recovery and Change email address templates, and define the password-recovery redirect flow; obtain owner approval for exact Android callback/deep-link URIs and redirect origins.
 4. Prepare the custom SMTP configuration plan; do not enable it or enter credentials until provider/sender details and owner authorization are available.
 5. Prepare a bounded T-13A schema-baseline migration task with exact table/column/constraint definitions, migration ordering, tests, and rollback/forward-fix plan.
 6. Prepare a separate T-13C RLS/privilege task. Do not enable RLS without the complete approved policies and access tests.
