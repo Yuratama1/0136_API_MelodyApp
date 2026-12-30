@@ -1,7 +1,7 @@
 # T-12I — Backend Integration, Security, and Performance Readiness
 
 **Project:** Melody — Aplikasi Katalog dan Pemutar Musik Berbasis Mobile  
-**Status:** DRAFT FOR PROJECT OWNER REVIEW  
+**Status:** ACCEPTED BY PROJECT OWNER — DESIGN DOCUMENTATION (29 December 2026; implementation TBDs retained)  
 **Scope:** Readiness assessment and implementation-planning specification only  
 **Governing baseline:** SRS Melody v0.1 (locked), accepted T-11B baseline, T-11E decisions, T-12C backup/restore readiness work, and T-12D–T-12H design specifications
 
@@ -298,7 +298,7 @@ Tidak ada tahap implementasi yang boleh dimulai hanya karena dokumen readiness i
 
 ## 13. PM Disposition and Authorization Boundary
 
-**PM disposition:** DRAFT FOR PROJECT OWNER REVIEW.
+**PM disposition:** ACCEPTED BY PROJECT OWNER — DESIGN DOCUMENTATION (29 December 2026). Unresolved TBDs and implementation gates remain; acceptance does not authorize implementation.
 
 T-12I merupakan konsolidasi kesiapan dan bahan perencanaan. Dokumen ini tidak menyatakan backend siap produksi, tidak menyatakan integrasi telah berhasil, dan tidak memberi izin implementasi. Setiap implementasi harus dipecah menjadi task spesifik dengan scope, file/migration target, test plan, acceptance criteria, dan persetujuan Project Owner.
 
@@ -307,3 +307,8 @@ T-12I merupakan konsolidasi kesiapan dan bahan perencanaan. Dokumen ini tidak me
 | Versi | Keterangan |
 |---|---|
 | v0.1 | Draft awal backend integration, security, dan performance readiness untuk review Project Owner |
+
+
+## Owner Acceptance Record — 29 December 2026
+
+The Project Owner accepted this document as a design/documentation baseline on 29 December 2026, with no additional notes. This acceptance does not resolve documented TBDs, satisfy implementation readiness gates, or authorize SQL, migrations, Supabase changes, deployment, or application implementation. The locked SRS Melody v0.1 and accepted T-11B baseline remain unchanged.
