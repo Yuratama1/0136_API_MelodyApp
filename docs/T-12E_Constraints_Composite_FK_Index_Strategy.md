@@ -1,7 +1,7 @@
 # T-12E — Database Constraints, Composite FK, and Index Strategy
 
 **Project:** Melody — Aplikasi Katalog dan Pemutar Musik Berbasis Mobile  
-**Status:** DRAFT FOR PROJECT OWNER REVIEW  
+**Status:** ACCEPTED BY PROJECT OWNER — DESIGN DOCUMENTATION (29 December 2026; implementation TBDs retained)  
 **Scope:** Design specification only; no SQL migration or database implementation  
 **Governing baseline:** SRS Melody v0.1 (locked), T-11B, T-11E, approved decisions D-18–D-28, and T-12D Data Dictionary
 
@@ -200,7 +200,7 @@ Setiap usulan index tambahan harus menyertakan:
 
 ## 11. PM Disposition dan Authorization Boundary
 
-**PM disposition:** DRAFT FOR PROJECT OWNER REVIEW. Dokumen perlu diperiksa terhadap baseline dan acceptance criteria sebelum dinyatakan accepted.
+**PM disposition:** ACCEPTED BY PROJECT OWNER — DESIGN DOCUMENTATION (29 December 2026). Unresolved TBDs and implementation gates remain; acceptance does not authorize implementation. Dokumen tetap tunduk pada pemeriksaan konsistensi dan verifikasi implementasi pada task terpisah.
 
 **Tidak termasuk otorisasi:** membuat/menjalankan SQL, membuat migration, mengubah schema/constraint/index/RLS/Storage/Auth pada Supabase, deployment, atau mengubah aplikasi Android. Semua pekerjaan implementasi harus menjadi task terpisah dan memperoleh persetujuan Project Owner.
 
@@ -209,3 +209,8 @@ Setiap usulan index tambahan harus menyertakan:
 | Versi | Keterangan |
 |---|---|
 | v0.1 | Draft awal spesifikasi constraint dan index strategy untuk review Project Owner |
+
+
+## Owner Acceptance Record — 29 December 2026
+
+The Project Owner accepted this document as a design/documentation baseline on 29 December 2026, with no additional notes. This acceptance does not resolve documented TBDs, satisfy implementation readiness gates, or authorize SQL, migrations, Supabase changes, deployment, or application implementation. The locked SRS Melody v0.1 and accepted T-11B baseline remain unchanged.

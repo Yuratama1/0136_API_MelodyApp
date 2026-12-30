@@ -1,7 +1,7 @@
 # T-12G — Row Level Security (RLS) Policy Specification
 
 **Project:** Melody — Aplikasi Katalog dan Pemutar Musik Berbasis Mobile  
-**Status:** DRAFT FOR PROJECT OWNER REVIEW  
+**Status:** ACCEPTED BY PROJECT OWNER — DESIGN DOCUMENTATION (29 December 2026; implementation TBDs retained)  
 **Scope:** RLS policy design specification only; no policy SQL or deployment  
 **Governing baseline:** SRS Melody v0.1 (locked), T-11B, T-11E, T-12D, T-12F, and approved backend decisions
 
@@ -227,7 +227,7 @@ Penyelesaian TBD tidak boleh mengubah keputusan yang sudah disetujui tanpa perse
 
 ## 13. PM Disposition and Authorization Boundary
 
-**PM disposition:** DRAFT FOR PROJECT OWNER REVIEW.
+**PM disposition:** ACCEPTED BY PROJECT OWNER — DESIGN DOCUMENTATION (29 December 2026). Unresolved TBDs and implementation gates remain; acceptance does not authorize implementation.
 
 Dokumen ini hanya spesifikasi desain. Pembuatan atau eksekusi policy SQL, function helper, migration, perubahan privilege, pengujian yang mengubah data Supabase, atau deployment memerlukan task implementasi tersendiri dan persetujuan Project Owner.
 
@@ -236,3 +236,8 @@ Dokumen ini hanya spesifikasi desain. Pembuatan atau eksekusi policy SQL, functi
 | Versi | Keterangan |
 |---|---|
 | v0.1 | Draft awal spesifikasi RLS untuk review Project Owner |
+
+
+## Owner Acceptance Record — 29 December 2026
+
+The Project Owner accepted this document as a design/documentation baseline on 29 December 2026, with no additional notes. This acceptance does not resolve documented TBDs, satisfy implementation readiness gates, or authorize SQL, migrations, Supabase changes, deployment, or application implementation. The locked SRS Melody v0.1 and accepted T-11B baseline remain unchanged.

@@ -1,7 +1,7 @@
 # T-12F — Supabase Auth and Profile Provisioning Trigger
 
 **Project:** Melody — Aplikasi Katalog dan Pemutar Musik Berbasis Mobile  
-**Status:** DRAFT FOR PROJECT OWNER REVIEW  
+**Status:** ACCEPTED BY PROJECT OWNER — DESIGN DOCUMENTATION (29 December 2026; implementation TBDs retained)  
 **Scope:** Auth/profile provisioning design specification only  
 **Governing baseline:** SRS Melody v0.1 (locked), T-11B, T-11E D-10/D-16/D-17, D-18, and approved backend design decisions
 
@@ -208,7 +208,7 @@ Penyelesaian TBD tidak boleh mengubah keputusan yang sudah disetujui tanpa perse
 
 ## 13. PM Disposition and Authorization Boundary
 
-**PM disposition:** DRAFT FOR PROJECT OWNER REVIEW.
+**PM disposition:** ACCEPTED BY PROJECT OWNER — DESIGN DOCUMENTATION (29 December 2026). Unresolved TBDs and implementation gates remain; acceptance does not authorize implementation.
 
 T-12F adalah spesifikasi desain. Penerimaan dokumen tidak otomatis mengizinkan implementasi. Pembuatan migration/function/trigger, perubahan Auth atau RLS, pengujian yang mengubah data Supabase, deployment, dan integrasi Android memerlukan task implementasi serta persetujuan Project Owner tersendiri.
 
@@ -217,3 +217,8 @@ T-12F adalah spesifikasi desain. Penerimaan dokumen tidak otomatis mengizinkan i
 | Versi | Keterangan |
 |---|---|
 | v0.1 | Draft awal spesifikasi Auth dan profile provisioning untuk review Project Owner |
+
+
+## Owner Acceptance Record — 29 December 2026
+
+The Project Owner accepted this document as a design/documentation baseline on 29 December 2026, with no additional notes. This acceptance does not resolve documented TBDs, satisfy implementation readiness gates, or authorize SQL, migrations, Supabase changes, deployment, or application implementation. The locked SRS Melody v0.1 and accepted T-11B baseline remain unchanged.

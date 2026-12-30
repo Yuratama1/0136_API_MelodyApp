@@ -2,7 +2,7 @@
 
 **Project:** Melody — Aplikasi Katalog dan Pemutar Musik Berbasis Mobile  
 **Baseline:** SRS Melody v0.1 (locked), T-11B Backend Database Design, T-11E Technical Decision Register  
-**Status:** DRAFT FOR PROJECT OWNER REVIEW  
+**Status:** ACCEPTED BY PROJECT OWNER — DESIGN DOCUMENTATION (29 December 2026; implementation TBDs retained)  
 **Scope:** Design and documentation only. This document does not authorize SQL, migrations, schema changes, Supabase configuration, deployment, or application implementation.
 
 ## 1. Purpose and governing rules
@@ -287,9 +287,9 @@ TBDs are intentionally preserved. Resolving a TBD must not silently alter an app
 - [x] RLS design and Storage mapping are cross-checked against T-11B/T-11E.
 - [x] Unresolved TBDs are retained and assigned to their relevant future phases.
 - [x] No SRS v0.1 changes or scope expansion are proposed.
-- [ ] Project Owner final review and acceptance of this document.
+- [x] Project Owner final review and acceptance of this document (29 December 2026).
 
-**PM disposition:** READY FOR PROJECT OWNER REVIEW, with unresolved TBDs carried forward. T-12D must not be marked finally accepted until the Project Owner reviews this document.
+**PM disposition:** ACCEPTED BY PROJECT OWNER — DESIGN DOCUMENTATION (29 December 2026), with unresolved TBDs carried forward. Acceptance does not authorize implementation.
 
 ## 11. Authorization boundary
 
@@ -301,3 +301,8 @@ This document does not authorize:
 - merge of this documentation PR.
 
 Any implementation work requires a separate task, explicit scope, and approval. GitHub remains the source of truth for repository changes.
+
+
+## Owner Acceptance Record — 29 December 2026
+
+The Project Owner accepted this document as a design/documentation baseline on 29 December 2026, with no additional notes. This acceptance does not resolve documented TBDs, satisfy implementation readiness gates, or authorize SQL, migrations, Supabase changes, deployment, or application implementation. The locked SRS Melody v0.1 and accepted T-11B baseline remain unchanged.
