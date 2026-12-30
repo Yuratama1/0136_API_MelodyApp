@@ -63,6 +63,7 @@ T-12C-R10 supports backup provenance through Owner-provided command and connecti
 - `docs/T-12H_Storage_Policy_File_Access_Specification.md`
 - `docs/T-12I_Backend_Integration_Security_Performance_Readiness.md`
 - `docs/T-12B-R6_D-20_Amendment.md` (added as the approved workflow decision reference)
+- `docs/T-14_Backend_Documentation_Reconciliation_Report.md` (this reconciliation report)
 
 ## 8. Verification and Authorization Boundary
 
