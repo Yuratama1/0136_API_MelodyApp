@@ -12,9 +12,10 @@ T-12C through T-12I have produced a set of backend preparation and design docume
 
 Current recommendation:
 1. Preserve SRS v0.1 and T-11B as governing baselines.
-2. Review the open design PRs and resolve the findings in this document.
-3. Project Owner accepted T-12D through T-12I on 29 December 2026, with no additional notes.
-4. Prepare bounded implementation task proposals with exact scope, migration/file targets, test plans, and approval boundaries; implementation still requires separate authorization.
+2. Record T-12D through T-12I as accepted design/documentation baselines by the Project Owner on 29 December 2026, with no additional notes.
+3. Keep implementation-critical TBDs and readiness gates open; acceptance is not implementation authorization.
+4. Track GitHub PR state separately from design acceptance; PR merge still requires separate authorization.
+5. Prepare bounded implementation task proposals with exact scope, migration/file targets, test plans, and approval boundaries; implementation still requires separate authorization.
 
 No SQL, migration, Auth trigger, RLS policy, Storage bucket, source-code integration, or Supabase configuration is authorized by this consolidation document.
 
@@ -178,7 +179,7 @@ These items are not silently resolved by this review. Any choice that changes an
 
 This is a proposed order, not implementation authorization:
 
-1. **Gate 0 — Design acceptance:** Owner reviews and accepts T-12D–T-12I; resolve blockers relevant to the first implementation task.
+1. **Gate 0 — Design acceptance:** T-12D–T-12I have been accepted as design/documentation baselines; resolve only the TBDs that block the first bounded implementation task.
 2. **Gate 1 — Migration foundation:** versioned migration framework, schema baseline, constraints, composite FK, and indexes justified by approved design.
 3. **Gate 2 — Auth/profile provisioning:** trusted trigger/function, D-16 validation, signup failure behavior, and tests.
 4. **Gate 3 — RLS and privileges:** identity/role helper, owner-scoped policies, column-level role protection, and negative access tests.
@@ -191,9 +192,9 @@ Each gate must be broken into bounded tasks with exact files/migrations, precond
 
 ### Findings
 
-1. GitHub currently reports PR #2–#7 as open, mergeable, and clean; none has a submitted review, inline review thread, or comment in the snapshot.
-2. Mergeability is not design acceptance. The PRs remain pending Project Owner review.
-3. T-12D–T-12I consistently declare documentation-only scope, but several implementation-critical TBDs remain.
+1. The GitHub PR snapshot recorded in this document reports PR #2–#7 as open, mergeable, and clean; this is a dated snapshot and must be rechecked before any merge decision.
+2. Project Owner design acceptance recorded on 29 December 2026 is separate from GitHub PR review/merge state. Mergeability is not authorization to merge.
+3. T-12D–T-12I are accepted as design/documentation baselines, but several implementation-critical TBDs remain.
 4. RLS role/column authorization and Play History threshold enforcement are the most important security gaps to settle before those policies are implemented.
 5. Auth provisioning transaction/failure behavior must be tested before signup integration is considered complete.
 6. Storage lifecycle and private audio URL behavior must be resolved before playback/upload integration.
@@ -238,3 +239,8 @@ Each action requires explicit Project Owner approval in its own bounded task.
 |---|---|
 | v0.1 | Initial consolidation review for T-12C–T-12I and Project Owner decision |
 | v0.2 | Recorded Project Owner acceptance of T-12D–T-12I on 29 December 2026; implementation TBDs and authorization boundaries retained |
+
+
+## T-14 Documentation Reconciliation Record
+
+On 30 December 2026, the repository documentation was reconciled to reflect the Project Owner's 29 December 2026 acceptance of T-12D through T-12I. Their individual status/disposition records now state design/documentation acceptance while retaining unresolved TBDs and implementation authorization boundaries. D-20-R1 is recorded as the active workflow decision by reference to the Project Owner-approved T-12B-R6 amendment. No SRS v0.1 or T-11B content was changed. No SQL, migration, Auth, RLS, Storage, Supabase configuration, deployment, or application implementation was performed.
