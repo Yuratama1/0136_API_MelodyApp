@@ -218,9 +218,9 @@ This documentation task does not authorize:
 - [x] Risk register documented.
 - [x] Status definitions and resolution workflow documented.
 - [x] Authorization boundaries stated.
-- [ ] Document committed to a dedicated GitHub branch.
-- [ ] Pull Request opened and verified.
-- [ ] PM review of repository evidence completed.
+- [x] Document committed to a dedicated GitHub branch.
+- [x] Pull Request opened and verified.
+- [x] PM review of repository evidence completed.
 - [ ] Project Owner accepts the repository version after review.
 
 ## 9. PM Disposition
