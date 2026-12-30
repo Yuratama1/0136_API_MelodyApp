@@ -39,7 +39,7 @@ Dokumen ini bukan bukti bahwa integrasi atau pengujian telah berhasil. Tidak ada
 | D-16 | Validasi display_name 3–50 karakter dan aturan terkait |
 | D-17 | Admin pertama ditetapkan manual melalui jalur administratif tepercaya |
 | D-18 | Database-generated UUID menggunakan gen_random_uuid(); users.id mengikuti Auth ID |
-| D-20 | Hanya gunakan Supabase project development yang telah ditetapkan |
+| D-20-R1 | Gunakan project Cloud `melody-development` pada Free Plan sebagai satu project development; tidak membuat project baru atau memakai Supabase Branching; tidak ada isolasi fisik dari production. Remote operation tetap memerlukan verifikasi target dan persetujuan eksplisit. |
 | D-22 | Git governance melalui branch/PR |
 | D-24 | Tidak menggunakan local Supabase Stack/Docker pada tahap awal |
 | D-25 | Migration harus versioned |
@@ -272,7 +272,7 @@ Tidak ada tahap implementasi yang boleh dimulai hanya karena dokumen readiness i
 
 | ID | Gap | Dampak |
 |---|---|---|
-| I-01 | T-12D–T-12H design PRs masih memerlukan review/acceptance final | Baseline implementasi belum seluruhnya dikunci |
+| I-01 | Dokumentasi status penerimaan desain dan GitHub PR state perlu dipantau terpisah; T-12D–T-12I telah diterima Project Owner sebagai baseline dokumentasi pada 29 December 2026 | Acceptance desain tercatat; merge PR dan implementasi tetap memerlukan otorisasi terpisah |
 | I-02 | Beberapa TBD Auth/profile provisioning belum selesai | Trigger/function belum siap diimplementasikan |
 | I-03 | Admin role helper dan SQL privilege model RLS belum diputuskan | Policy Admin belum siap dibuat |
 | I-04 | Storage bucket names dan Signed URL expiry/refresh belum diputuskan | Storage client flow belum final |
@@ -312,3 +312,8 @@ T-12I merupakan konsolidasi kesiapan dan bahan perencanaan. Dokumen ini tidak me
 ## Owner Acceptance Record — 29 December 2026
 
 The Project Owner accepted this document as a design/documentation baseline on 29 December 2026, with no additional notes. This acceptance does not resolve documented TBDs, satisfy implementation readiness gates, or authorize SQL, migrations, Supabase changes, deployment, or application implementation. The locked SRS Melody v0.1 and accepted T-11B baseline remain unchanged.
+
+
+## D-20-R1 Workflow Clarification
+
+The active D-20 decision is D-20-R1 as recorded in the Project Owner-approved T-12B-R6 amendment: use the existing `melody-development` Supabase Cloud project on the Free Plan, with one Cloud project for development, no new project, and no Supabase Branching. The workflow accepts that development has no physical isolation from production. This does not establish the identity or configuration of any production project. Verify the selected target before every remote operation. Every remote change requires a bounded task and explicit Project Owner approval. D-24, D-25, D-26, and D-28 remain unchanged by this amendment.
