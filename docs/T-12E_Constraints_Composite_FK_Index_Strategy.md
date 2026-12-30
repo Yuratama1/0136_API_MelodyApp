@@ -200,7 +200,7 @@ Setiap usulan index tambahan harus menyertakan:
 
 ## 11. PM Disposition dan Authorization Boundary
 
-**PM disposition:** ACCEPTED BY PROJECT OWNER — DESIGN DOCUMENTATION (29 December 2026). Unresolved TBDs and implementation gates remain; acceptance does not authorize implementation. Dokumen perlu diperiksa terhadap baseline dan acceptance criteria sebelum dinyatakan accepted.
+**PM disposition:** ACCEPTED BY PROJECT OWNER — DESIGN DOCUMENTATION (29 December 2026). Unresolved TBDs and implementation gates remain; acceptance does not authorize implementation. Dokumen tetap tunduk pada pemeriksaan konsistensi dan verifikasi implementasi pada task terpisah.
 
 **Tidak termasuk otorisasi:** membuat/menjalankan SQL, membuat migration, mengubah schema/constraint/index/RLS/Storage/Auth pada Supabase, deployment, atau mengubah aplikasi Android. Semua pekerjaan implementasi harus menjadi task terpisah dan memperoleh persetujuan Project Owner.
 
