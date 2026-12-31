@@ -5,12 +5,13 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PG_BIN="${PG_BIN:-/opt/homebrew/opt/postgresql@17/bin}"
 FOUNDATION_MIGRATION="$ROOT_DIR/supabase/migrations/20261230042617_melody_database_foundation.sql"
 PROFILE_MIGRATION="$ROOT_DIR/supabase/migrations/20261230093907_melody_auth_profile_provisioning.sql"
+PROFILE_UPDATE_MIGRATION="$ROOT_DIR/supabase/migrations/20261231023417_melody_profile_display_name_update_validation.sql"
 TEST_SQL="$ROOT_DIR/supabase/tests/auth_profile_provisioning.sql"
 
 for tool in initdb pg_ctl psql createdb postgres; do
   [[ -x "$PG_BIN/$tool" ]] || { echo "BLOCKED: missing executable $PG_BIN/$tool" >&2; exit 2; }
 done
-for file in "$FOUNDATION_MIGRATION" "$PROFILE_MIGRATION" "$TEST_SQL"; do
+for file in "$FOUNDATION_MIGRATION" "$PROFILE_MIGRATION" "$PROFILE_UPDATE_MIGRATION" "$TEST_SQL"; do
   [[ -r "$file" ]] || { echo "BLOCKED: missing test input $file" >&2; exit 2; }
 done
 
@@ -66,6 +67,8 @@ echo "Applying T-15B foundation migration to disposable test database..."
 "${PSQL[@]}" -d melody_auth_test -q -f "$FOUNDATION_MIGRATION"
 echo "Applying T-15C profile provisioning migration..."
 "${PSQL[@]}" -d melody_auth_test -q -f "$PROFILE_MIGRATION"
+echo "Applying T-15C display_name update validation migration..."
+"${PSQL[@]}" -d melody_auth_test -q -f "$PROFILE_UPDATE_MIGRATION"
 echo "Running Auth profile provisioning SQL tests..."
 "${PSQL[@]}" -d melody_auth_test -f "$TEST_SQL"
 echo "PASS: T-15C provisioning tests passed on disposable Auth-compatible PostgreSQL cluster"

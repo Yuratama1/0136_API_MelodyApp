@@ -8,6 +8,7 @@ PG_BIN="${PG_BIN:-/opt/homebrew/opt/postgresql@17/bin}"
 
 MIGRATION_T15B="$ROOT_DIR/supabase/migrations/20261230042617_melody_database_foundation.sql"
 MIGRATION_T15C="$ROOT_DIR/supabase/migrations/20261230093907_melody_auth_profile_provisioning.sql"
+MIGRATION_T15C_UPDATE="$ROOT_DIR/supabase/migrations/20261231023417_melody_profile_display_name_update_validation.sql"
 MIGRATION_T15D_RLS="$ROOT_DIR/supabase/migrations/20261230120000_melody_rls_privileges.sql"
 MIGRATION_T15D_TRUSTED="$ROOT_DIR/supabase/migrations/20261230190000_melody_play_history_trusted_recording.sql"
 
@@ -31,6 +32,7 @@ done
 for file in \
     "$MIGRATION_T15B" \
     "$MIGRATION_T15C" \
+    "$MIGRATION_T15C_UPDATE" \
     "$MIGRATION_T15D_RLS" \
     "$MIGRATION_T15D_TRUSTED" \
     "$TEST_SQL"; do
@@ -189,28 +191,35 @@ echo "=============================================="
 echo "Applying Melody migrations"
 echo "=============================================="
 
-echo "[1/4] Applying T-15B database foundation..."
+echo "[1/5] Applying T-15B database foundation..."
 
 "${PSQL[@]}" \
     -d melody_rls_test \
     -q \
     -f "$MIGRATION_T15B"
 
-echo "[2/4] Applying T-15C auth profile provisioning..."
+echo "[2/5] Applying T-15C auth profile provisioning..."
 
 "${PSQL[@]}" \
     -d melody_rls_test \
     -q \
     -f "$MIGRATION_T15C"
 
-echo "[3/4] Applying T-15D RLS privileges..."
+echo "[3/5] Applying T-15C display_name update validation..."
+
+"${PSQL[@]}" \
+    -d melody_rls_test \
+    -q \
+    -f "$MIGRATION_T15C_UPDATE"
+
+echo "[4/5] Applying T-15D RLS privileges..."
 
 "${PSQL[@]}" \
     -d melody_rls_test \
     -q \
     -f "$MIGRATION_T15D_RLS"
 
-echo "[4/4] Applying T-15D trusted recording..."
+echo "[5/5] Applying T-15D trusted recording..."
 
 "${PSQL[@]}" \
     -d melody_rls_test \
@@ -232,6 +241,61 @@ echo "=============================================="
 "${PSQL[@]}" \
     -d melody_rls_test \
     -f "$TEST_SQL"
+
+# Exercise two overlapping trusted recording transactions against one globally
+# unique session_id. The first transaction holds its row uncommitted briefly so
+# the second request must reconcile the concurrent uniqueness conflict.
+FIXTURE_USER="f0000000-0000-0000-0000-000000000001"
+FIXTURE_ARTIST="f1000000-0000-0000-0000-000000000001"
+FIXTURE_SONG="f2000000-0000-0000-0000-000000000001"
+CONCURRENT_SESSION="f3000000-0000-0000-0000-000000000001"
+
+"${PSQL[@]}" -d melody_rls_test -q <<SQL
+INSERT INTO auth.users (id, raw_user_meta_data)
+VALUES ('$FIXTURE_USER', '{"display_name":"Race Fixture"}');
+INSERT INTO public.artists (id, name)
+VALUES ('$FIXTURE_ARTIST', 'Concurrent Fixture Artist');
+INSERT INTO public.songs (id, title, artist_id, duration, audio_path)
+VALUES ('$FIXTURE_SONG', 'Concurrent Fixture Song', '$FIXTURE_ARTIST', 60000, 'concurrent/fixture.mp3');
+SQL
+
+RECORD_SQL="BEGIN; SET LOCAL ROLE melody_ktor_login; SELECT (melody_private.record_play_history('$FIXTURE_USER', '$FIXTURE_SONG', '$CONCURRENT_SESSION')).id; SELECT pg_sleep(2); COMMIT;"
+RECORD_OUTPUT_A="$TMP_ROOT/concurrent-a.out"
+RECORD_OUTPUT_B="$TMP_ROOT/concurrent-b.out"
+
+"${PSQL[@]}" -d melody_rls_test -qAt -c "$RECORD_SQL" >"$RECORD_OUTPUT_A" 2>&1 &
+RECORD_PID_A=$!
+"${PSQL[@]}" -d melody_rls_test -qAt -c "$RECORD_SQL" >"$RECORD_OUTPUT_B" 2>&1 &
+RECORD_PID_B=$!
+
+set +e
+wait "$RECORD_PID_A"
+RECORD_STATUS_A=$?
+wait "$RECORD_PID_B"
+RECORD_STATUS_B=$?
+set -e
+
+if [[ "$RECORD_STATUS_A" -ne 0 || "$RECORD_STATUS_B" -ne 0 ]]; then
+    echo "FAIL: concurrent trusted recording command(s) failed." >&2
+    cat "$RECORD_OUTPUT_A" "$RECORD_OUTPUT_B" >&2
+    exit 1
+fi
+
+RECORD_ID_A="$(tr -d '\r\n' < "$RECORD_OUTPUT_A")"
+RECORD_ID_B="$(tr -d '\r\n' < "$RECORD_OUTPUT_B")"
+if [[ ! "$RECORD_ID_A" =~ ^[0-9a-fA-F-]{36}$ || "$RECORD_ID_A" != "$RECORD_ID_B" ]]; then
+    echo "FAIL: concurrent retries returned different or invalid record IDs." >&2
+    cat "$RECORD_OUTPUT_A" "$RECORD_OUTPUT_B" >&2
+    exit 1
+fi
+
+CONCURRENT_COUNT="$("${PSQL[@]}" -d melody_rls_test -qAt -c \
+    "SELECT count(*) FROM public.play_history WHERE session_id='$CONCURRENT_SESSION';")"
+if [[ "$CONCURRENT_COUNT" != "1" ]]; then
+    echo "FAIL: expected one row for concurrent session, found $CONCURRENT_COUNT." >&2
+    exit 1
+fi
+echo "PASS: concurrent trusted Play History requests returned one idempotent row."
 
 # =========================================================
 # 10. Final result

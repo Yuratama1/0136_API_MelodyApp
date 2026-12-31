@@ -35,6 +35,33 @@ BEGIN
 END;
 $$;
 
+CREATE FUNCTION pg_temp.assert_profile_update_rejected(test_name text, user_id uuid, supplied_name text)
+RETURNS void LANGUAGE plpgsql AS $$
+DECLARE
+    before_name text;
+    rejected boolean := false;
+BEGIN
+    SELECT display_name INTO before_name FROM public.users WHERE id = user_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'FAIL: % has no fixture profile', test_name;
+    END IF;
+
+    BEGIN
+        UPDATE public.users SET display_name = supplied_name WHERE id = user_id;
+    EXCEPTION WHEN SQLSTATE '22023' THEN
+        rejected := true;
+    END;
+
+    IF NOT rejected THEN
+        RAISE EXCEPTION 'FAIL: % was not rejected with SQLSTATE 22023', test_name;
+    END IF;
+    IF (SELECT display_name FROM public.users WHERE id = user_id) IS DISTINCT FROM before_name THEN
+        RAISE EXCEPTION 'FAIL: % changed the stored profile after rejection', test_name;
+    END IF;
+    RAISE NOTICE 'PASS: % (update rejected; existing profile preserved)', test_name;
+END;
+$$;
+
 DO $$
 DECLARE
     auth_id uuid := 'a0000000-0000-0000-0000-000000000001';
@@ -52,6 +79,46 @@ BEGIN
     );
 END;
 $$;
+
+DO $$
+DECLARE
+    auth_id uuid := 'a0000000-0000-0000-0000-000000000001';
+BEGIN
+    UPDATE public.users
+       SET display_name = E'\tProfile Update ✓\n'
+     WHERE id = auth_id;
+    PERFORM pg_temp.assert_true(
+        'direct profile update trims edge tab and newline and accepts Unicode punctuation',
+        EXISTS (SELECT 1 FROM public.users WHERE id = auth_id AND display_name = 'Profile Update ✓')
+    );
+END;
+$$;
+
+SELECT pg_temp.assert_profile_update_rejected(
+    'direct profile update rejects empty name after trimming',
+    'a0000000-0000-0000-0000-000000000001',
+    E' \t\n '
+);
+SELECT pg_temp.assert_profile_update_rejected(
+    'direct profile update rejects fewer than 3 characters after trimming',
+    'a0000000-0000-0000-0000-000000000001',
+    E'  A\t '
+);
+SELECT pg_temp.assert_profile_update_rejected(
+    'direct profile update rejects more than 50 characters after trimming',
+    'a0000000-0000-0000-0000-000000000001',
+    ' ' || repeat('x', 51) || ' '
+);
+SELECT pg_temp.assert_profile_update_rejected(
+    'direct profile update rejects an internal newline',
+    'a0000000-0000-0000-0000-000000000001',
+    E'Profile\nUpdate'
+);
+SELECT pg_temp.assert_profile_update_rejected(
+    'direct profile update rejects another control character',
+    'a0000000-0000-0000-0000-000000000001',
+    'Profile' || chr(1) || 'Update'
+);
 
 DO $$
 DECLARE
@@ -159,6 +226,49 @@ BEGIN
     PERFORM pg_temp.assert_true(
         'trusted function owner can insert into public.users',
         has_table_privilege(function_row.proowner, 'public.users', 'INSERT')
+    );
+END;
+$$;
+
+DO $$
+DECLARE
+    function_row record;
+    has_public_execute boolean;
+BEGIN
+    SELECT p.oid, p.prosecdef, p.proconfig, p.proacl, p.proowner
+      INTO function_row
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public'
+       AND p.proname = 'melody_normalize_profile_display_name'
+       AND p.prorettype = 'trigger'::regtype;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'FAIL: profile update validation trigger function is missing';
+    END IF;
+
+    SELECT EXISTS (
+        SELECT 1 FROM aclexplode(coalesce(function_row.proacl, acldefault('f', function_row.proowner))) AS a
+        WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE'
+    ) INTO has_public_execute;
+
+    PERFORM pg_temp.assert_true(
+        'profile update trigger is SECURITY INVOKER with empty search_path',
+        NOT function_row.prosecdef AND function_row.proconfig @> ARRAY['search_path=""']
+    );
+    PERFORM pg_temp.assert_true(
+        'PUBLIC has no EXECUTE privilege on profile update trigger function',
+        NOT has_public_execute
+    );
+    PERFORM pg_temp.assert_true(
+        'profile display_name trigger is attached to public.users',
+        EXISTS (
+            SELECT 1
+            FROM pg_trigger t
+            WHERE t.tgrelid = 'public.users'::regclass
+              AND t.tgname = 'melody_users_display_name_validate'
+              AND NOT t.tgisinternal
+        )
     );
 END;
 $$;

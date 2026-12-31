@@ -158,6 +158,32 @@ BEGIN
         AND NOT has_function_privilege('authenticated','melody_private.record_play_history(uuid,uuid,uuid)','EXECUTE')
         AND NOT has_function_privilege('anon','melody_private.record_play_history(uuid,uuid,uuid)','EXECUTE'));
     PERFORM pg_temp.assert_true(
+        'trusted function owner is NOLOGIN, non-superuser, non-BYPASSRLS, and not the table owner',
+        EXISTS (
+            SELECT 1
+            FROM pg_proc p
+            JOIN pg_roles function_owner ON function_owner.oid = p.proowner
+            JOIN pg_class target_table ON target_table.oid = 'public.play_history'::regclass
+            WHERE p.oid = 'melody_private.record_play_history(uuid,uuid,uuid)'::regprocedure
+              AND p.prosecdef
+              AND function_owner.rolname = 'melody_play_history_owner'
+              AND NOT function_owner.rolcanlogin
+              AND NOT function_owner.rolsuper
+              AND NOT function_owner.rolbypassrls
+              AND target_table.relowner <> p.proowner
+              AND p.proconfig @> ARRAY['search_path=""']::text[]
+        ));
+    PERFORM pg_temp.assert_true(
+        'PUBLIC has no EXECUTE grant on trusted recording function',
+        NOT EXISTS (
+            SELECT 1
+            FROM pg_proc p
+            CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+            WHERE p.oid = 'melody_private.record_play_history(uuid,uuid,uuid)'::regprocedure
+              AND a.grantee = 0
+              AND a.privilege_type = 'EXECUTE'
+        ));
+    PERFORM pg_temp.assert_true(
         'Ktor role has no direct Play History table access',
         NOT has_table_privilege('melody_ktor_login','public.play_history','SELECT')
         AND NOT has_table_privilege('melody_ktor_login','public.play_history','INSERT')
@@ -191,6 +217,17 @@ SELECT pg_temp.assert_true('User A sees only own play_history', (SELECT count(*)
 
 UPDATE public.users SET display_name='User A Updated', avatar='avatar/a.png' WHERE id='d0000000-0000-0000-0000-000000000002';
 SELECT pg_temp.assert_true('User A can update display_name and avatar', (SELECT display_name='User A Updated' AND avatar='avatar/a.png' FROM public.users WHERE id=(SELECT auth.uid())));
+UPDATE public.users SET display_name=E'\tUser A ✓\n' WHERE id=(SELECT auth.uid());
+SELECT pg_temp.assert_true(
+    'authenticated profile update trims edge tab and newline',
+    (SELECT display_name='User A ✓' FROM public.users WHERE id=(SELECT auth.uid())));
+SELECT pg_temp.assert_raises(
+    'authenticated profile update rejects internal newline',
+    $$UPDATE public.users SET display_name=E'User\nA' WHERE id=(SELECT auth.uid())$$,
+    '22023');
+SELECT pg_temp.assert_true(
+    'rejected profile update preserves existing display_name',
+    (SELECT display_name='User A ✓' FROM public.users WHERE id=(SELECT auth.uid())));
 SELECT pg_temp.assert_raises('User A cannot update own role', $$UPDATE public.users SET role='admin' WHERE id=(SELECT auth.uid())$$);
 SELECT pg_temp.assert_raises('User A cannot update own id', $$UPDATE public.users SET id='d0000000-0000-0000-0000-000000000099' WHERE id=(SELECT auth.uid())$$);
 SELECT pg_temp.assert_raises('User A cannot update created_at', $$UPDATE public.users SET created_at=now() WHERE id=(SELECT auth.uid())$$);
@@ -289,6 +326,14 @@ BEGIN
     IF NOT rejected THEN RAISE EXCEPTION 'FAIL: null session_id was accepted'; END IF;
     RAISE NOTICE 'PASS: trusted Play History function records once per session, rejects identity conflicts, and requires session_id';
 END $$;
+RESET ROLE;
+
+SET LOCAL ROLE melody_play_history_owner;
+SELECT pg_temp.assert_true(
+    'function owner executes under RLS and sees only the session-scoped row',
+    row_security_active('public.play_history'::regclass)
+    AND (SELECT count(*) = 1 FROM public.play_history WHERE session_id='e0000000-0000-0000-0000-000000000001')
+    AND (SELECT count(*) = 0 FROM public.play_history WHERE session_id IS NULL));
 RESET ROLE;
 
 SELECT pg_temp.assert_true(
