@@ -12,6 +12,8 @@ dependencies {
     implementation("io.ktor:ktor-serialization-kotlinx-json:$ktor")
     implementation("io.ktor:ktor-server-status-pages:$ktor")
     implementation("com.auth0:java-jwt:4.5.0")
+    implementation("javazoom:jlayer:1.0.1")
+    implementation("com.twelvemonkeys.imageio:imageio-webp:3.12.0")
     implementation("org.postgresql:postgresql:42.7.5")
     implementation("ch.qos.logback:logback-classic:1.5.16")
     testImplementation("io.ktor:ktor-server-test-host:$ktor")

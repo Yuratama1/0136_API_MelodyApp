@@ -56,10 +56,11 @@ class JdbcRecorder(private val url: String, private val password: String) : Reco
 fun verifier(issuer: String, audience: String, algorithm: Algorithm): JWTVerifier =
     JWT.require(algorithm).withIssuer(issuer).withAudience(audience).withClaimPresence("exp").withClaimPresence("sub").build()
 
-fun Application.recordingModule(verifier: JWTVerifier, recorder: Recorder) {
+fun Application.recordingModule(verifier: JWTVerifier, recorder: Recorder, storage: StorageService? = null) {
     install(ContentNegotiation) { json(kotlinx.serialization.json.Json { ignoreUnknownKeys = false }) }
     install(StatusPages) { exception<Throwable> { call, _ -> call.respond(HttpStatusCode.ServiceUnavailable, ApiError("service_unavailable")) } }
     routing {
+        if (storage != null) storageRoutes(verifier,storage)
         get("/health") { call.respondText("ok") }
         post("/api/v1/play-history") {
             val authorization = call.request.headers[HttpHeaders.Authorization]
@@ -95,5 +96,11 @@ fun main() {
     val verifier = verifier(env("JWT_ISSUER"), env("JWT_AUDIENCE"), algorithm)
     require(env("DB_USERNAME") == "melody_ktor_login")
     val recorder = JdbcRecorder(env("DB_URL"), env("DB_PASSWORD"))
-    embeddedServer(Netty, host = "127.0.0.1", port = System.getenv("PORT")?.toInt() ?: 8080) { recordingModule(verifier, recorder) }.start(wait=true)
+    val storage = if (System.getenv("STORAGE_ENABLED") == "true") {
+        require(env("STORAGE_DB_USERNAME") == "melody_storage_login")
+        StorageService(JdbcCatalogFiles(env("STORAGE_DB_URL"),env("STORAGE_DB_PASSWORD")),
+            SupabaseStorageTransport(java.net.URI(env("STORAGE_API_URL")),java.net.URI(env("STORAGE_TUS_URL")),env("STORAGE_SERVICE_ROLE_KEY")),
+            java.nio.file.Path.of(env("STORAGE_WORK_DIR")))
+    } else null
+    embeddedServer(Netty, host = "127.0.0.1", port = System.getenv("PORT")?.toInt() ?: 8080) { recordingModule(verifier, recorder, storage) }.start(wait=true)
 }
