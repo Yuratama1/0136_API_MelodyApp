@@ -340,6 +340,19 @@ SELECT pg_temp.assert_true(
     'trusted Play History call inserted exactly one additional row',
     (SELECT count(*)=1 FROM public.play_history WHERE session_id='e0000000-0000-0000-0000-000000000001'));
 
+-- Package 1 additional session and parameter cases with exact SQLSTATE.
+SET LOCAL ROLE melody_ktor_login;
+SELECT pg_temp.assert_raises('same session different song conflicts',
+    $$SELECT melody_private.record_play_history_result('d0000000-0000-0000-0000-000000000002','d4000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000001')$$, 'P0001');
+SELECT pg_temp.assert_raises('NULL user rejected',
+    $$SELECT melody_private.record_play_history_result(NULL,'d4000000-0000-0000-0000-000000000001',gen_random_uuid())$$, '22004');
+SELECT pg_temp.assert_raises('NULL song rejected',
+    $$SELECT melody_private.record_play_history_result('d0000000-0000-0000-0000-000000000002',NULL,gen_random_uuid())$$, '22004');
+SELECT pg_temp.assert_true('new session can record the same song again',
+    (SELECT created FROM melody_private.record_play_history_result('d0000000-0000-0000-0000-000000000002','d4000000-0000-0000-0000-000000000002','e0000000-0000-0000-0000-000000000002')));
+RESET ROLE;
+SELECT pg_temp.assert_true('historical NULL sessions preserved', (SELECT count(*)=2 FROM public.play_history WHERE session_id IS NULL));
+
 -- Admin catalogue writes use only the role in the trusted profile row.
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','d0000000-0000-0000-0000-000000000001',true);

@@ -83,6 +83,8 @@ SOCKET_DIR="$TMP_ROOT/socket"
 LOG_FILE="$TMP_ROOT/postgres.log"
 
 PORT=55443
+TEST_LISTEN=""
+if [[ "${RUN_KTOR_INTEGRATION:-0}" == "1" ]]; then TEST_LISTEN="127.0.0.1"; fi
 
 mkdir -m 700 "$SOCKET_DIR"
 
@@ -126,7 +128,7 @@ echo "Disposable cluster: $TMP_ROOT"
 "$PG_BIN/pg_ctl" \
     -D "$PGDATA" \
     -l "$LOG_FILE" \
-    -o "-c listen_addresses='' -c unix_socket_directories='$SOCKET_DIR' -c port=$PORT" \
+    -o "-c listen_addresses='$TEST_LISTEN' -c unix_socket_directories='$SOCKET_DIR' -c port=$PORT" \
     -w start
 
 PSQL=(
@@ -191,42 +193,12 @@ echo "=============================================="
 echo "Applying Melody migrations"
 echo "=============================================="
 
-echo "[1/5] Applying T-15B database foundation..."
+# Explicit approved allowlist in timestamp order. Storage/MusicBrainz remain excluded.
+for migration in "$MIGRATION_T15B" "$MIGRATION_T15C" "$MIGRATION_T15D_RLS" "$MIGRATION_T15D_TRUSTED" "$MIGRATION_T15C_UPDATE" "$ROOT_DIR/supabase/migrations/20261231025436_melody_trusted_recording_hardening.sql"; do
+    echo "Applying $(basename "$migration")"
+    "${PSQL[@]}" -d melody_rls_test -q -f "$migration"
+done
 
-"${PSQL[@]}" \
-    -d melody_rls_test \
-    -q \
-    -f "$MIGRATION_T15B"
-
-echo "[2/5] Applying T-15C auth profile provisioning..."
-
-"${PSQL[@]}" \
-    -d melody_rls_test \
-    -q \
-    -f "$MIGRATION_T15C"
-
-echo "[3/5] Applying T-15C display_name update validation..."
-
-"${PSQL[@]}" \
-    -d melody_rls_test \
-    -q \
-    -f "$MIGRATION_T15C_UPDATE"
-
-echo "[4/5] Applying T-15D RLS privileges..."
-
-"${PSQL[@]}" \
-    -d melody_rls_test \
-    -q \
-    -f "$MIGRATION_T15D_RLS"
-
-echo "[5/5] Applying T-15D trusted recording..."
-
-"${PSQL[@]}" \
-    -d melody_rls_test \
-    -q \
-    -f "$MIGRATION_T15D_TRUSTED"
-
-echo ""
 echo "All required migrations applied."
 
 # =========================================================
@@ -296,6 +268,53 @@ if [[ "$CONCURRENT_COUNT" != "1" ]]; then
     exit 1
 fi
 echo "PASS: concurrent trusted Play History requests returned one idempotent row."
+# Test role membership collision refusal using a separate psql transaction.
+"${PSQL[@]}" -d melody_rls_test -q -c "CREATE ROLE unexpected_member NOLOGIN; GRANT melody_play_history_owner TO unexpected_member;"
+if "${PSQL[@]}" -d melody_rls_test -q -f "$ROOT_DIR/supabase/migrations/20261231025436_melody_trusted_recording_hardening.sql" >"$TMP_ROOT/membership.out" 2>&1; then
+    echo "FAIL: unsafe role membership accepted" >&2; exit 1
+fi
+if ! grep -q 'Unauthorized trusted recording role membership' "$TMP_ROOT/membership.out"; then
+    cat "$TMP_ROOT/membership.out" >&2; exit 1
+fi
+"${PSQL[@]}" -d melody_rls_test -q -c "REVOKE melody_play_history_owner FROM unexpected_member;"
+echo "PASS: unauthorized function-owner membership rejects migration."
+
+# Conflicting requests overlap while the first holds a session row uncommitted.
+for conflict in user song; do
+    CONFLICT_SESSION="$("${PSQL[@]}" -d melody_rls_test -qAt -c 'SELECT gen_random_uuid()')"
+    "${PSQL[@]}" -d melody_rls_test -qAt -c "BEGIN; SET LOCAL ROLE melody_ktor_login; SELECT melody_private.record_play_history_result('$FIXTURE_USER','$FIXTURE_SONG','$CONFLICT_SESSION'); SELECT pg_sleep(2); COMMIT;" >"$TMP_ROOT/winner.out" 2>&1 &
+    WINNER_PID=$!
+    # Wait until the uncommitted request has reached pg_sleep.
+    for attempt in {1..100}; do
+        WAITING="$("${PSQL[@]}" -d melody_rls_test -qAt -c "SELECT count(*) FROM pg_stat_activity WHERE pid<>pg_backend_pid() AND wait_event='PgSleep'")"
+        [[ "$WAITING" != "0" ]] && break
+        sleep 0.02
+    done
+    [[ "$WAITING" != "0" ]] || { echo "FAIL: concurrent fixture did not synchronize"; exit 1; }
+    BAD_USER="$FIXTURE_USER"; BAD_SONG="$FIXTURE_SONG"
+    [[ "$conflict" == "user" ]] && BAD_USER="f0000000-0000-0000-0000-000000000099"
+    [[ "$conflict" == "song" ]] && BAD_SONG="f2000000-0000-0000-0000-000000000099"
+    # Existing session is checked before FK validation, so conflicting identity
+    # is rejected even if that supplied identity does not exist.
+    if "${PSQL[@]}" -v VERBOSITY=verbose -d melody_rls_test -qAt -c "SET ROLE melody_ktor_login; SELECT melody_private.record_play_history_result('$BAD_USER','$BAD_SONG','$CONFLICT_SESSION');" >"$TMP_ROOT/conflict.out" 2>&1; then
+        echo "FAIL: concurrent $conflict conflict accepted"; exit 1
+    fi
+    wait "$WINNER_PID"
+    grep -q 'P0001' "$TMP_ROOT/conflict.out" || { cat "$TMP_ROOT/conflict.out"; exit 1; }
+    echo "PASS: concurrent conflicting $conflict rejected with SQLSTATE P0001."
+done
+
+if [[ "${RUN_KTOR_INTEGRATION:-0}" == "1" ]]; then
+    # Disposable cluster only: permit passwordless loopback fixture login. This
+    # temporary HBA and cluster are deleted by cleanup; no existing service changes.
+    printf '\nhost all melody_ktor_login 127.0.0.1/32 trust\n' >> "$PGDATA/pg_hba.conf"
+    # initdb's existing scram line takes precedence, so place test rule first.
+    sed -i '' '1i\
+host all melody_ktor_login 127.0.0.1/32 trust
+' "$PGDATA/pg_hba.conf"
+    "$PG_BIN/pg_ctl" -D "$PGDATA" reload >/dev/null
+    MELODY_TEST_DB_URL="jdbc:postgresql://127.0.0.1:$PORT/melody_rls_test" "$ROOT_DIR/gradlew" -p "$ROOT_DIR" :service:test :service:build --rerun-tasks --no-daemon
+fi
 
 # =========================================================
 # 10. Final result
