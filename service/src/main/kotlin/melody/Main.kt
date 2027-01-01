@@ -43,10 +43,10 @@ fun uuid(value: String): UUID {
     return UUID.fromString(value)
 }
 fun interface Recorder { fun record(user: UUID, song: UUID, session: UUID): RecordingResponse }
-class JdbcRecorder(private val url: String, private val password: String) : Recorder {
+class JdbcRecorder(private val url: String, private val password: String, private val username: String = "melody_ktor_login") : Recorder {
     override fun record(user: UUID, song: UUID, session: UUID): RecordingResponse {
         try {
-            DriverManager.getConnection(url, "melody_ktor_login", password).use { c ->
+            DriverManager.getConnection(url, username, password).use { c ->
                 c.prepareStatement("select * from melody_private.record_play_history_result(?, ?, ?)").use { s ->
                     s.queryTimeout = 10
                     s.setObject(1,user); s.setObject(2,song); s.setObject(3,session)
@@ -137,11 +137,17 @@ fun main() {
     require(env("JWT_ALGORITHM") == "ES256") { "JWT_ALGORITHM must be ES256" }
     val verifier = loadEs256Verifier(env("JWT_JWKS_URL"), env("JWT_KEY_ID"),
         env("JWT_ISSUER"), env("JWT_AUDIENCE"))
-    require(env("DB_USERNAME") == "melody_ktor_login")
-    val recorder = JdbcRecorder(env("DB_URL"), env("DB_PASSWORD"))
+    val dbUsername = env("DB_USERNAME")
+    require(dbUsername == "melody_ktor_login" || dbUsername.matches(Regex("melody_ktor_login\\.[a-z0-9]+"))) {
+        "DB_USERNAME must be the Ktor role or its Supavisor username"
+    }
+    val recorder = JdbcRecorder(env("DB_URL"), env("DB_PASSWORD"), dbUsername)
     val storage = if (System.getenv("STORAGE_ENABLED") == "true") {
-        require(env("STORAGE_DB_USERNAME") == "melody_storage_login")
-        StorageService(JdbcCatalogFiles(env("STORAGE_DB_URL"),env("STORAGE_DB_PASSWORD")),
+        val storageDbUsername = env("STORAGE_DB_USERNAME")
+        require(storageDbUsername == "melody_storage_login" || storageDbUsername.matches(Regex("melody_storage_login\\.[a-z0-9]+"))) {
+            "STORAGE_DB_USERNAME must be the Storage role or its Supavisor username"
+        }
+        StorageService(JdbcCatalogFiles(env("STORAGE_DB_URL"),env("STORAGE_DB_PASSWORD"),storageDbUsername),
             SupabaseStorageTransport(java.net.URI(env("STORAGE_API_URL")),java.net.URI(env("STORAGE_TUS_URL")),env("STORAGE_SERVICE_ROLE_KEY")),
             java.nio.file.Path.of(env("STORAGE_WORK_DIR")))
     } else null
