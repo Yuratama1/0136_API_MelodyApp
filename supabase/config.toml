@@ -1,0 +1,13 @@
+
+# =========================================================
+# MELODY T-15G - MUSICBRAINZ EDGE FUNCTIONS
+# =========================================================
+
+[functions.musicbrainz-search]
+verify_jwt = false
+
+[functions.musicbrainz-worker]
+verify_jwt = false
+
+[functions.musicbrainz-result]
+verify_jwt = false
