@@ -16,14 +16,25 @@ fun Route.storageRoutes(verifier: JWTVerifier,service: StorageService) {
         try { require(h!=null && h.startsWith("Bearer ") && h.length<16384); return uuid(verifier.verify(h.removePrefix("Bearer ")).subject) }
         catch(_: Exception) { throw StorageProblem(401,"unauthorized") }
     }
-    suspend fun respond(call: ApplicationCall,operation: suspend ()->Any) {
-        try { val result=operation(); call.response.header(HttpHeaders.CacheControl,"no-store"); call.respond(result) }
-        catch(e: StorageProblem) { call.respond(HttpStatusCode.fromValue(e.status),ApiError(e.code)) }
-        catch(_: IllegalArgumentException) { call.respond(HttpStatusCode.BadRequest,ApiError("invalid_request")) }
-        catch(_: Exception) { call.respond(HttpStatusCode.ServiceUnavailable,ApiError("storage_unavailable")) }
+    suspend fun respond(call: ApplicationCall,event: String,operation: suspend ()->Any) {
+        try {
+            val result=operation()
+            call.response.header(HttpHeaders.CacheControl,"no-store")
+            call.respond(result)
+            call.application.environment.log.info("storage_route_success operation=$event status=200")
+        } catch(e: StorageProblem) {
+            call.application.environment.log.warn("storage_route_failure operation=$event status=${e.status} code=${e.code}")
+            call.respond(HttpStatusCode.fromValue(e.status),ApiError(e.code))
+        } catch(e: IllegalArgumentException) {
+            call.application.environment.log.warn("storage_route_failure operation=$event status=400 code=invalid_request exception=${e.javaClass.simpleName}")
+            call.respond(HttpStatusCode.BadRequest,ApiError("invalid_request"))
+        } catch(e: Exception) {
+            call.application.environment.log.error("storage_route_failure operation=$event status=503 code=storage_unavailable exception=${e.javaClass.simpleName}")
+            call.respond(HttpStatusCode.ServiceUnavailable,ApiError("storage_unavailable"))
+        }
     }
     post("/api/v1/admin/catalog") {
-        respond(call) {
+        respond(call,"admin_catalog_create") {
             val user = identity(call)
             withContext(Dispatchers.IO) { service.catalog.requireAdmin(user) }
             val parts = call.receiveMultipart(formFieldLimit = 65536L)
@@ -31,7 +42,7 @@ fun Route.storageRoutes(verifier: JWTVerifier,service: StorageService) {
         }
     }
     post("/api/v1/catalog-files/{kind}/{id}") {
-        respond(call) {
+        respond(call,"catalog_file_upload") {
             val user=identity(call)
             val kind=MediaKind.parse(call.parameters["kind"]!!); val id=uuid(call.parameters["id"]!!)
             val expected=call.request.headers["X-Expected-Path"] ?: throw StorageProblem(428,"expected_path_required")
@@ -43,7 +54,7 @@ fun Route.storageRoutes(verifier: JWTVerifier,service: StorageService) {
             withContext(Dispatchers.IO) { input.use { service.upload(user,kind,id,expected.takeUnless { it=="none" },mime,filename,it) } }
         }
     }
-    post("/api/v1/songs/{id}/audio-url") { respond(call) { val user=identity(call); val id=uuid(call.parameters["id"]!!); withContext(Dispatchers.IO) { service.audioUrl(user,id) } } }
-    get("/api/v1/catalog-files/{kind}/{id}/public-url") { respond(call) { val kind=MediaKind.parse(call.parameters["kind"]!!); val id=uuid(call.parameters["id"]!!); withContext(Dispatchers.IO) { service.artworkUrl(kind,id) } } }
-    get("/api/v1/storage/orphan-candidates/{kind}") { respond(call) { val user=identity(call); val kind=MediaKind.parse(call.parameters["kind"]!!); withContext(Dispatchers.IO) { service.orphans(user,kind) } } }
+    post("/api/v1/songs/{id}/audio-url") { respond(call,"song_audio_url") { val user=identity(call); val id=uuid(call.parameters["id"]!!); withContext(Dispatchers.IO) { service.audioUrl(user,id) } } }
+    get("/api/v1/catalog-files/{kind}/{id}/public-url") { respond(call,"catalog_file_public_url") { val kind=MediaKind.parse(call.parameters["kind"]!!); val id=uuid(call.parameters["id"]!!); withContext(Dispatchers.IO) { service.artworkUrl(kind,id) } } }
+    get("/api/v1/storage/orphan-candidates/{kind}") { respond(call,"storage_orphan_candidates") { val user=identity(call); val kind=MediaKind.parse(call.parameters["kind"]!!); withContext(Dispatchers.IO) { service.orphans(user,kind) } } }
 }
