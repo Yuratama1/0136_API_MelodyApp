@@ -9,6 +9,7 @@ import io.ktor.http.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.sql.SQLException
 
 fun Route.storageRoutes(verifier: JWTVerifier,service: StorageService) {
     fun identity(call: ApplicationCall): UUID {
@@ -29,15 +30,21 @@ fun Route.storageRoutes(verifier: JWTVerifier,service: StorageService) {
             call.application.environment.log.warn("storage_route_failure operation=$event status=400 code=invalid_request exception=${e.javaClass.simpleName}")
             call.respond(HttpStatusCode.BadRequest,ApiError("invalid_request"))
         } catch(e: Exception) {
-            call.application.environment.log.error("storage_route_failure operation=$event status=503 code=storage_unavailable exception=${e.javaClass.simpleName}")
+            val sql = e as? SQLException
+            val sqlState = sql?.sqlState ?: "none"
+            call.application.environment.log.error("storage_route_failure operation=$event status=503 code=storage_unavailable exception=${e.javaClass.simpleName} sql_state=$sqlState")
             call.respond(HttpStatusCode.ServiceUnavailable,ApiError("storage_unavailable"))
         }
     }
     post("/api/v1/admin/catalog") {
         respond(call,"admin_catalog_create") {
+            call.application.environment.log.info("storage_route_stage operation=admin_catalog_create stage=token_verification")
             val user = identity(call)
+            call.application.environment.log.info("storage_route_stage operation=admin_catalog_create stage=admin_database_check")
             withContext(Dispatchers.IO) { service.catalog.requireAdmin(user) }
+            call.application.environment.log.info("storage_route_stage operation=admin_catalog_create stage=multipart_receive")
             val parts = call.receiveMultipart(formFieldLimit = 65536L)
+            call.application.environment.log.info("storage_route_stage operation=admin_catalog_create stage=service_create")
             withContext(Dispatchers.IO) { service.create(user, parts) }
         }
     }
