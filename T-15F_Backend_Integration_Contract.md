@@ -1,45 +1,343 @@
-# T-15F — Implemented Backend Integration Contract
 
-Package 1, local implementation; no deployment or live Supabase verification.
+# T-15F — Backend Integration Contract
 
-Supabase remains the catalog/profile/library backend. Existing Android consumers use `rest/v1/songs`, `artists`, `albums`, `genres`, `users`, `playlists`, `playlist_songs`, `favorites`, and read-only `play_history`, with bearer access tokens and the publishable apikey. Database RLS and column privileges apply. Clients can update only `display_name` and `avatar` on their own profile.
+Project: Melody — Aplikasi Katalog dan Pemutar Musik Berbasis Mobile
+Baseline: SRS Melody v0.1
+Backend: Supabase Auth, PostgreSQL, PostgREST, Supabase Storage
+Status: DRAFT — PENDING PM REVIEW
 
-## Trusted recording service
+## 1. Purpose
 
-`GET /health` returns 200 text `ok` (liveness only, no database health guarantee).
+Dokumen ini menetapkan kontrak integrasi antara aplikasi Android
+Melody dan layanan backend Supabase.
 
-`POST /api/v1/play-history` requires `Authorization: Bearer <access token>` and `Content-Type: application/json`.
+Dokumen ini tidak membuat custom REST API server baru.
 
-Request: `{"song_id":"UUID","session_id":"UUID"}`. Unknown fields, including `user_id`, are rejected. User identity comes only from the verified JWT subject. Signature algorithm is pinned to explicitly configured RS256 or ES256, with required issuer, audience, expiration and UUID subject.
+Android berkomunikasi melalui:
 
-Success JSON fields: `id`, `user_id`, `song_id`, `session_id`, `played_at`, `created`.
+1. Supabase Auth untuk autentikasi dan pengelolaan sesi.
+2. Supabase REST/PostgREST untuk data katalog dan data personal.
+3. Supabase Storage untuk file audio dan gambar.
+4. MusicBrainz Public API untuk pencarian metadata publik sesuai
+   ketentuan T-15G.
 
-- 201: new record, `created=true`.
-- 200: identical retry, `created=false`, same ID and original timestamp.
-- 400: `{"error":"invalid_request"}` or `invalid_uuid`.
-- 401: `{"error":"unauthorized"}`.
-- 409: `{"error":"session_conflict"}` for session reuse with different user/song.
-- 503: `{"error":"recording_unavailable"}` for database/internal failure (details not returned).
+## 2. Scope
 
-The database role is `melody_ktor_login`; it calls the parameterized private recording function. The wrapper serializes requests per session before determining insert versus retry. Original history rows and nullable historical session IDs remain intact. Direct client history writes remain denied.
+Integrasi backend mencakup sembilan entitas:
 
-Android must generate one session UUID per playback session and send a recording request only after D-13 actual playback threshold: min(30,000 ms, half song duration), excluding pause/buffering and seek jumps. Retry with the same session ID. Android playback implementation is outside this package; the service cannot prove audio was listened to.
+- users
+- songs
+- artists
+- albums
+- genres
+- playlists
+- playlist_songs
+- favorites
+- play_history
 
-## Native configuration
+Tidak diperbolehkan menambahkan tabel, kolom, atau fitur baru
+tanpa persetujuan Project Owner.
 
-Java 21 and Gradle wrapper, no Docker. Run `./gradlew :service:run` after supplying:
+## 3. Authentication Contract
 
-- `JWT_ISSUER`, `JWT_AUDIENCE`: explicit expected values verified by the Owner against the project.
-- `JWT_ALGORITHM`: `RS256` or `ES256` only.
-- `JWT_PUBLIC_KEY_PEM`: trusted public verification key in X.509 PEM format. No private key is needed by the service.
-- `DB_URL`: JDBC PostgreSQL URL, with appropriate SSL mode for the authorized target. Do not embed passwords in the URL.
-- `DB_USERNAME`: exactly `melody_ktor_login`.
-- `DB_PASSWORD`: separately provisioned role credential; never place in source control.
-- `PORT`: optional, default 8080; bind address is loopback only.
+### 3.1 Registration
 
-No production defaults or live signing configuration are assumed. Key rotation currently requires updating the public key and restarting the service. HS256 is deliberately unsupported; if the actual project requires it, verification support must be reviewed before live integration. No request/token logging plugin is installed. Keep credentials out of shell history and logs.
+Registration menggunakan Supabase Auth.
 
-Storage and MusicBrainz migrations are not part of the approved executable migration set. Run repository test harnesses, not a blind apply of every migration in the directory.
+Ketentuan:
+
+- Email wajib valid.
+- Password mengikuti konfigurasi Supabase Auth.
+- display_name wajib tersedia.
+- Role awal selalu user.
+- User tidak boleh menentukan role admin melalui metadata signup.
+- Profil dibuat melalui mekanisme provisioning yang telah
+  diimplementasikan pada T-15C.
+
+### 3.2 Email Verification
+
+Email confirmation wajib aktif.
+
+Akun yang belum terverifikasi tidak boleh dianggap sebagai
+pengguna terautentikasi yang memenuhi persyaratan akses fitur.
+
+### 3.3 Login
+
+Login menggunakan email dan password melalui Supabase Auth.
+
+Sesi autentikasi dikelola oleh Supabase SDK.
+
+### 3.4 Session
+
+Access token digunakan untuk request yang membutuhkan
+autentikasi.
+
+Refresh token tidak boleh ditampilkan pada log aplikasi.
+
+Service Role Key tidak boleh disimpan dalam aplikasi Android.
+
+### 3.5 Password Recovery
+
+Password recovery menggunakan mekanisme Supabase Auth.
+
+Redirect URL harus mengikuti konfigurasi resmi aplikasi
+yang telah disetujui.
+
+## 4. Database Integration Contract
+
+### 4.1 Catalog Tables
+
+Tabel katalog:
+
+- artists
+- albums
+- genres
+- songs
+
+Ketentuan akses:
+
+- User terautentikasi dapat membaca katalog.
+- Admin dapat melakukan operasi pengelolaan katalog.
+- User biasa tidak boleh menulis data katalog.
+
+### 4.2 User Profile
+
+Tabel: users
+
+Ketentuan:
+
+- User hanya dapat membaca profil sendiri.
+- User hanya dapat memperbarui display_name dan avatar.
+- User tidak dapat mengubah id, role, atau created_at.
+- Penghapusan profil tidak disediakan sebagai operasi
+  individual dari aplikasi.
+
+### 4.3 Playlist
+
+Tabel:
+
+- playlists
+- playlist_songs
+
+Ketentuan:
+
+- User hanya dapat mengakses playlist miliknya.
+- Playlist kosong diperbolehkan.
+- Song yang sama tidak boleh dimasukkan dua kali
+  dalam playlist yang sama.
+- Playlist cover disimpan pada Android Internal Storage.
+- Playlist cover bukan objek Supabase Storage.
+
+### 4.4 Favorites
+
+Tabel: favorites
+
+Ketentuan:
+
+- User hanya dapat membaca favorites miliknya.
+- User dapat menambah dan menghapus favorite miliknya.
+- Kombinasi user_id dan song_id tidak boleh duplikat.
+
+### 4.5 Play History
+
+Tabel: play_history
+
+Ketentuan:
+
+- User hanya dapat membaca history miliknya.
+- User tidak dapat menghapus history individual.
+- Pemutaran berulang dapat menghasilkan record terpisah
+  jika memenuhi aturan threshold D-13.
+- Threshold harus dihitung berdasarkan waktu pemutaran aktual.
+- Pause dan buffering tidak menambah waktu pemutaran.
+- Seek melewati threshold tidak dianggap sebagai
+  pemutaran aktual.
+
+## 5. Storage Integration Contract
+
+### 5.1 Buckets
+
+Bucket yang digunakan:
+
+- catalog-audio
+- album-artwork
+- artist-images
+
+Playlist cover tidak termasuk dalam bucket tersebut.
+
+### 5.2 Catalog Audio
+
+- Bucket bersifat private.
+- User terautentikasi dapat membaca audio.
+- Hanya Admin dapat melakukan upload, update, dan delete.
+- Aplikasi memperoleh Signed URL untuk playback.
+- Database menyimpan object path, bukan Signed URL permanen.
+
+Signed URL expiry dan refresh masih TBD.
+
+### 5.3 Album Artwork
+
+- Bucket bersifat public.
+- Public URL digunakan untuk membaca artwork.
+- Hanya Admin dapat melakukan perubahan objek.
+
+### 5.4 Artist Images
+
+- Bucket bersifat public.
+- Public URL digunakan untuk membaca gambar artis.
+- Hanya Admin dapat melakukan perubahan objek.
+
+### 5.5 File Validation
+
+Batas file:
+
+| File | Maksimum |
+|---|---:|
+| MP3 | 20 MB |
+| WAV | 50 MB |
+| Album Artwork | 5 MB |
+| Artist Images | 5 MB |
+
+MIME allowlist:
+
+| Kategori | MIME |
+|---|---|
+| Audio | audio/mpeg |
+| Audio | audio/wav |
+| Image | image/jpeg |
+| Image | image/png |
+| Image | image/webp |
+
+Validasi harus memperhatikan:
+
+- MIME type
+- Ekstensi
+- Isi file
+- Batas ukuran sesuai kategori
+
+File audio di atas 6 MB menggunakan resumable upload.
+
+## 6. REST/PostgREST Contract
+
+Integrasi database menggunakan Supabase REST/PostgREST.
+
+Tidak diperbolehkan membuat endpoint custom yang menggantikan
+operasi tabel tanpa persetujuan.
+
+Operasi mengikuti tabel dan hak akses yang telah ditetapkan
+melalui RLS T-15D.
+
+Nama kolom dan tipe data harus mengikuti migration database
+yang telah diterima.
+
+Request tidak boleh mengirim kolom yang tidak tersedia
+dalam schema.
+
+## 7. Authorization Contract
+
+Authorization harus ditegakkan oleh backend.
+
+Aturan utama:
+
+- User biasa tidak dapat menulis katalog.
+- User tidak dapat membaca profil user lain.
+- User tidak dapat mengakses playlist milik user lain.
+- User tidak dapat mengakses favorites milik user lain.
+- User tidak dapat membaca history milik user lain.
+- User tidak dapat mengubah role dirinya sendiri.
+- Hanya Admin dapat mengelola objek Storage.
+
+Client-side validation tidak menggantikan RLS.
+
+## 8. Error Handling Contract
+
+Aplikasi harus menangani respons kegagalan secara aman.
+
+Kategori error:
+
+- Authentication error
+- Authorization error
+- Validation error
+- Resource not found
+- Conflict
+- Rate limit
+- Network error
+- Server error
+
+Ketentuan:
+
+- Jangan menampilkan credential atau token.
+- Jangan menampilkan SQL internal kepada pengguna.
+- Jangan menganggap request berhasil sebelum respons
+  backend menyatakan berhasil.
+- Error harus dapat ditelusuri melalui log tanpa
+  menyimpan informasi sensitif.
+
+HTTP status dan payload error aktual mengikuti respons
+layanan Supabase yang digunakan.
+
+## 9. Security Requirements
+
+- Service Role Key dilarang berada di Android.
+- Secret tidak boleh masuk repository.
+- Semua operasi personal harus tunduk pada RLS.
+- Authorization tidak boleh hanya bergantung pada UI.
+- Admin role harus diverifikasi melalui sumber data
+  backend yang tepercaya.
+- Token dan credential tidak boleh dicatat ke log.
+
+## 10. Out of Scope
+
+Hal berikut tidak termasuk implementasi yang otomatis
+disetujui oleh dokumen ini:
+
+- Custom Express.js API server.
+- Supabase Edge Function baru.
+- Sistem streaming audio baru.
+- Sistem rekomendasi musik.
+- Social features.
+- Public user profile.
+- Playlist cover cloud storage.
+- Automatic orphan Storage cleanup.
+- Signed URL expiry policy baru.
+
+Perubahan scope membutuhkan persetujuan Project Owner.
+
+## 11. Open Decisions
+
+Hal yang masih membutuhkan keputusan:
+
+1. Signed URL expiry dan refresh mechanism.
+2. Storage orphan cleanup strategy.
+3. Centralized MusicBrainz rate limiter implementation.
+4. Final integration environment configuration.
+
+TBD tidak boleh diisi dengan asumsi Engineer.
+
+## 12. Acceptance Criteria
+
+T-15F dapat diajukan untuk review apabila:
+
+1. Kontrak konsisten dengan SRS v0.1.
+2. Seluruh sembilan tabel tercakup.
+3. Authentication contract konsisten dengan T-15C.
+4. Authorization contract konsisten dengan T-15D.
+5. Storage contract konsisten dengan D-05 sampai D-09.
+6. Tidak ada service-role secret pada sisi Android.
+7. Tidak ada endpoint atau tabel baru tanpa persetujuan.
+8. Seluruh TBD ditandai dengan jelas.
+9. Android integration dapat menggunakan kontrak ini
+   tanpa mengubah requirement backend.
+
+## 13. Review Status
+
+Status: DRAFT — NOT YET ACCEPTED
+
+Reviewer: AI Project Manager
+Project Owner: User
+
+Implementation status must be verified against the
+actual repository and test evidence.
 
 ## Package 2 implemented Storage contract — superseding addendum
 

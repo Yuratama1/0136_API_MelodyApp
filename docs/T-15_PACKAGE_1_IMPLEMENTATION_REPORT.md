@@ -74,7 +74,7 @@ See `T-15F_Backend_Integration_Contract.md` for payloads, status codes and envir
 ./gradlew :service:run
 ```
 
-Supply `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_ALGORITHM` (RS256/ES256), `JWT_PUBLIC_KEY_PEM`, `DB_URL`, `DB_USERNAME=melody_ktor_login`, `DB_PASSWORD`; optional `PORT` defaults to 8080. Do not put real credentials in Git, command arguments, shell history, or logs. JDBC SSL settings must match the separately authorized target. The server binds loopback. The Owner must verify the actual Supabase signing algorithm/key and database connectivity before live use. No keys or credentials were requested or stored by this task.
+Supply `JWT_ALGORITHM=ES256`, `JWT_JWKS_URL` (HTTPS JWKS endpoint), `JWT_KEY_ID` (exact active key `kid`), `JWT_ISSUER`, `JWT_AUDIENCE`, `DB_URL`, `DB_USERNAME=melody_ktor_login`, `DB_PASSWORD`; optional `PORT` defaults to 8080. Do not put real credentials in Git, command arguments, shell history, or logs. JDBC SSL settings must match the separately authorized target. The server binds loopback. The Owner must verify the actual Supabase signing algorithm/key and database connectivity before live use. No keys or credentials were requested or stored by this task.
 
 Health returns 200. Recording returns 201 new / 200 identical retry / 409 session conflict / 400 invalid input / 401 invalid auth / 503 service/database failure. Database generates ID/time. Android remains responsible for D-13 actual listening threshold and one session ID per playback session; this package does not implement Android playback.
 
