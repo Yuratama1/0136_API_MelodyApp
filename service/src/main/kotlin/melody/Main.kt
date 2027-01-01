@@ -16,11 +16,20 @@ import io.ktor.server.routing.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.security.AlgorithmParameters
 import java.security.KeyFactory
-import java.security.interfaces.RSAPublicKey
 import java.security.interfaces.ECPublicKey
-import java.security.spec.X509EncodedKeySpec
+import java.security.spec.ECGenParameterSpec
+import java.security.spec.ECParameterSpec
+import java.security.spec.ECPoint
+import java.security.spec.ECPublicKeySpec
+import java.time.Duration
 import java.util.Base64
+import kotlinx.serialization.SerialName
 import java.util.UUID
 import java.sql.DriverManager
 import java.sql.SQLException
@@ -34,10 +43,14 @@ fun uuid(value: String): UUID {
     return UUID.fromString(value)
 }
 fun interface Recorder { fun record(user: UUID, song: UUID, session: UUID): RecordingResponse }
-class JdbcRecorder(private val url: String, private val password: String) : Recorder {
+class JdbcRecorder(
+    private val url: String,
+    private val password: String,
+    private val username: String = "melody_ktor_login",
+) : Recorder {
     override fun record(user: UUID, song: UUID, session: UUID): RecordingResponse {
         try {
-            DriverManager.getConnection(url, "melody_ktor_login", password).use { c ->
+            DriverManager.getConnection(url, username, password).use { c ->
                 c.prepareStatement("select * from melody_private.record_play_history_result(?, ?, ?)").use { s ->
                     s.queryTimeout = 10
                     s.setObject(1,user); s.setObject(2,song); s.setObject(3,session)
@@ -55,6 +68,52 @@ class JdbcRecorder(private val url: String, private val password: String) : Reco
 }
 fun verifier(issuer: String, audience: String, algorithm: Algorithm): JWTVerifier =
     JWT.require(algorithm).withIssuer(issuer).withAudience(audience).withClaimPresence("exp").withClaimPresence("sub").build()
+
+@Serializable private data class JwksDocument(val keys: List<JwksKey>)
+@Serializable private data class JwksKey(val kid: String, val kty: String, val alg: String? = null,
+    val crv: String? = null, val x: String, val y: String, @SerialName("use") val use: String? = null)
+
+fun loadEs256Verifier(jwksUrl: String, keyId: String, issuer: String, audience: String): JWTVerifier {
+    require(keyId.isNotBlank()) { "JWT_KEY_ID must not be blank" }
+    val uri = URI(jwksUrl)
+    require(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null &&
+        uri.query == null && uri.fragment == null) { "JWT_JWKS_URL must be a valid HTTPS URL" }
+    val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()
+    val request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10))
+        .header("Accept", "application/json").GET().build()
+    val response = client.send(request, HttpResponse.BodyHandlers.ofString())
+    require(response.statusCode() == 200 && response.body().length <= 1_000_000) {
+        "Unable to load JWT JWKS"
+    }
+    val keys = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        .decodeFromString<JwksDocument>(response.body()).keys.filter { it.kid == keyId }
+    require(keys.size == 1) { "JWT key ID is missing or ambiguous in JWKS" }
+    val jwk = keys.single()
+    require(jwk.kty == "EC" && jwk.crv == "P-256" &&
+        (jwk.alg == null || jwk.alg == "ES256") && (jwk.use == null || jwk.use == "sig")) {
+        "JWT JWKS key is not a valid ES256 signing key"
+    }
+    val params = AlgorithmParameters.getInstance("EC").apply {
+        init(ECGenParameterSpec("secp256r1"))
+    }.getParameterSpec(ECParameterSpec::class.java)
+    fun coordinate(encoded: String): java.math.BigInteger {
+        val bytes = Base64.getUrlDecoder().decode(encoded)
+        require(bytes.size == 32) { "Invalid P-256 coordinate length" }
+        return java.math.BigInteger(1, bytes)
+    }
+    val key = KeyFactory.getInstance("EC").generatePublic(
+        ECPublicKeySpec(ECPoint(coordinate(jwk.x), coordinate(jwk.y)), params),
+    ) as ECPublicKey
+    require(key.params.curve.field.fieldSize == 256) { "Invalid EC key size" }
+    return verifier(issuer, audience, Algorithm.ECDSA256(key, null))
+}
+
+internal fun configuredRoleUsername(value: String, role: String): String {
+    require(value == role || value.matches(Regex("${Regex.escape(role)}\\.[a-z0-9]+"))) {
+        "Invalid database username configuration"
+    }
+    return value
+}
 
 fun Application.recordingModule(verifier: JWTVerifier, recorder: Recorder, storage: StorageService? = null) {
     install(ContentNegotiation) { json(kotlinx.serialization.json.Json { ignoreUnknownKeys = false }) }
@@ -86,19 +145,14 @@ fun Application.recordingModule(verifier: JWTVerifier, recorder: Recorder, stora
 }
 fun main() {
     fun env(name: String) = requireNotNull(System.getenv(name)) { "Missing configuration: $name" }
-    val algorithmName = env("JWT_ALGORITHM")
-    val bytes = Base64.getDecoder().decode(env("JWT_PUBLIC_KEY_PEM").replace("-----BEGIN PUBLIC KEY-----", "").replace("-----END PUBLIC KEY-----", "").replace(Regex("\\s"), ""))
-    val algorithm = when (algorithmName) {
-        "RS256" -> Algorithm.RSA256(KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(bytes)) as RSAPublicKey, null)
-        "ES256" -> Algorithm.ECDSA256(KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(bytes)) as ECPublicKey, null)
-        else -> error("Unsupported JWT_ALGORITHM; configure RS256 or ES256")
-    }
-    val verifier = verifier(env("JWT_ISSUER"), env("JWT_AUDIENCE"), algorithm)
-    require(env("DB_USERNAME") == "melody_ktor_login")
-    val recorder = JdbcRecorder(env("DB_URL"), env("DB_PASSWORD"))
+    require(env("JWT_ALGORITHM") == "ES256") { "JWT_ALGORITHM must be ES256" }
+    val verifier = loadEs256Verifier(env("JWT_JWKS_URL"), env("JWT_KEY_ID"),
+        env("JWT_ISSUER"), env("JWT_AUDIENCE"))
+    val dbUsername = configuredRoleUsername(env("DB_USERNAME"), "melody_ktor_login")
+    val recorder = JdbcRecorder(env("DB_URL"), env("DB_PASSWORD"), dbUsername)
     val storage = if (System.getenv("STORAGE_ENABLED") == "true") {
-        require(env("STORAGE_DB_USERNAME") == "melody_storage_login")
-        StorageService(JdbcCatalogFiles(env("STORAGE_DB_URL"),env("STORAGE_DB_PASSWORD")),
+        val storageDbUsername = configuredRoleUsername(env("STORAGE_DB_USERNAME"), "melody_storage_login")
+        StorageService(JdbcCatalogFiles(env("STORAGE_DB_URL"),env("STORAGE_DB_PASSWORD"),storageDbUsername),
             SupabaseStorageTransport(java.net.URI(env("STORAGE_API_URL")),java.net.URI(env("STORAGE_TUS_URL")),env("STORAGE_SERVICE_ROLE_KEY")),
             java.nio.file.Path.of(env("STORAGE_WORK_DIR")))
     } else null
