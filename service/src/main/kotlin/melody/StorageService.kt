@@ -21,8 +21,8 @@ interface CatalogFiles {
     fun replace(user: UUID,kind: MediaKind,id: UUID,expected: String?,path: String)
     fun references(kind: MediaKind): Set<String>
 }
-class JdbcCatalogFiles(private val url: String,private val password: String) : CatalogFiles {
-    private fun connection()=DriverManager.getConnection(url,"melody_storage_login",password)
+class JdbcCatalogFiles(private val url: String,private val password: String,private val username: String = "melody_storage_login") : CatalogFiles {
+    private fun connection()=DriverManager.getConnection(url,username,password)
     override fun allocate() = connection().use { c ->
         c.createStatement().use { it.executeQuery("select gen_random_uuid()").use { r ->
             check(r.next())
