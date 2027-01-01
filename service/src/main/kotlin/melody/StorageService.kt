@@ -8,6 +8,7 @@ import java.sql.DriverManager
 import java.util.UUID
 import java.util.concurrent.Semaphore
 import java.io.InputStream
+import java.util.logging.Logger
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 
@@ -50,6 +51,10 @@ class JdbcCatalogFiles(private val url: String,private val password: String) : C
 @Serializable data class OrphanCandidates(val bucket: String,val candidates: List<String>,val deletion_performed: Boolean=false)
 class StorageService(val catalog: CatalogFiles,private val transport: StorageTransport,private val work: Path) {
     private val slots=Semaphore(2)
+    private val logger=Logger.getLogger(StorageService::class.java.name)
+    private fun logFailure(stage: String,failure: Exception) {
+        logger.warning("storage_service_failure operation=catalog_create stage=$stage exception=${failure.javaClass.simpleName}")
+    }
     init {
         if(!Files.exists(work)) Files.createDirectories(work,PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
         require(!Files.isSymbolicLink(work) && Files.isDirectory(work))
@@ -91,21 +96,28 @@ class StorageService(val catalog: CatalogFiles,private val transport: StorageTra
         } finally { if(temp!=null) Files.deleteIfExists(temp); slots.release() }
     }
     suspend fun create(user: UUID, parts: io.ktor.http.content.MultiPartData): Created {
-        catalog.requireAdmin(user)
-        if (!slots.tryAcquire()) throw StorageProblem(429,"upload_capacity_reached")
+        var stage="admin_authorization"
+        var acquired=false
         var file: Path? = null
         var metadata: Metadata? = null
         var media: ValidMedia? = null
         try {
+            catalog.requireAdmin(user)
+            stage="capacity_acquire"
+            if (!slots.tryAcquire()) throw StorageProblem(429,"upload_capacity_reached")
+            acquired=true
             while (true) {
+                stage="multipart_read"
                 val part = parts.readPart() ?: break
                 try {
                     when (part) {
                         is PartData.FormItem -> {
+                            stage="metadata_decode"
                             require(part.name=="metadata" && metadata==null)
                             metadata=Json.decodeFromString<Metadata>(part.value)
                         }
                         is PartData.FileItem -> {
+                            stage="file_validation"
                             require(part.name=="file" && file==null)
                             val kind = requireNotNull(requireNotNull(metadata).validate(true))
                             val mime = requireNotNull(part.contentType).withoutParameters().toString()
@@ -131,47 +143,64 @@ class StorageService(val catalog: CatalogFiles,private val transport: StorageTra
                     }
                 } finally { part.dispose() }
             }
+            stage="catalog_persist"
             return persistNew(user,requireNotNull(metadata),file,media)
+        } catch(failure: Exception) {
+            logFailure(stage,failure)
+            throw failure
         } finally {
-            slots.release()
+            if(acquired) slots.release()
             file?.let { Files.deleteIfExists(it) }
         }
     }
 
     internal fun persistNew(user: UUID,m: Metadata,file: Path?,media: ValidMedia?): Created {
-        catalog.requireAdmin(user)
-        val kind=m.validate(file!=null)
-        val id=catalog.allocate()
-        if(file==null) {
-            catalog.insert(user,id,m,null)
-            return Created(id.toString(),null)
-        }
-        requireNotNull(kind)
-        requireNotNull(media)
-        val op=UUID.randomUUID()
-        val target=NewObject(kind,id,media)
-        val path=target.path
-        journal(op,kind,id,path,"pending")
-        try { transport.upload(kind,path,file,media) } catch (_: Exception) {
-            journal(op,kind,id,path,"upload_uncertain")
-            throw StorageProblem(502,"upload_failed_recovery_required")
-        }
+        var stage="catalog_validation"
         try {
-            journal(op,kind,id,path,"uploaded")
-            catalog.insert(user,id,m,path)
-        } catch (_: UnknownCommit) {
-            journal(op,kind,id,path,"commit_unknown")
-            throw StorageProblem(503,"commit_unknown_check_catalog")
-        } catch (failure: Exception) {
-            try { transport.delete(target) } catch (_: Exception) {
-                journal(op,kind,id,path,"orphan")
-                throw StorageProblem(502,"orphan_cleanup_failed")
+            catalog.requireAdmin(user)
+            val kind=m.validate(file!=null)
+            stage="catalog_id_allocation"
+            val id=catalog.allocate()
+            if(file==null) {
+                stage="catalog_insert"
+                catalog.insert(user,id,m,null)
+                return Created(id.toString(),null)
             }
-            journal(op,kind,id,path,"compensated")
+            requireNotNull(kind)
+            requireNotNull(media)
+            val op=UUID.randomUUID()
+            val target=NewObject(kind,id,media)
+            val path=target.path
+            stage="journal_pending"
+            journal(op,kind,id,path,"pending")
+            stage="storage_upload"
+            try { transport.upload(kind,path,file,media) } catch (_: Exception) {
+                journal(op,kind,id,path,"upload_uncertain")
+                throw StorageProblem(502,"upload_failed_recovery_required")
+            }
+            stage="catalog_insert"
+            try {
+                journal(op,kind,id,path,"uploaded")
+                catalog.insert(user,id,m,path)
+            } catch (_: UnknownCommit) {
+                journal(op,kind,id,path,"commit_unknown")
+                throw StorageProblem(503,"commit_unknown_check_catalog")
+            } catch (failure: Exception) {
+                stage="orphan_cleanup"
+                try { transport.delete(target) } catch (_: Exception) {
+                    journal(op,kind,id,path,"orphan")
+                    throw StorageProblem(502,"orphan_cleanup_failed")
+                }
+                journal(op,kind,id,path,"compensated")
+                throw failure
+            }
+            stage="journal_attached"
+            journal(op,kind,id,path,"attached")
+            return Created(id.toString(),path)
+        } catch(failure: Exception) {
+            logFailure(stage,failure)
             throw failure
         }
-        journal(op,kind,id,path,"attached")
-        return Created(id.toString(),path)
     }
 
     private fun safeReference(path: String?): String {
