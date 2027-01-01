@@ -13,6 +13,13 @@ class StorageJdbcTest {
         val normal=UUID.fromString("bc000000-0000-0000-0000-000000000002")
         val album=UUID.fromString("bc100000-0000-0000-0000-000000000001")
         catalog.requireAdmin(admin); assertFailsWith<StorageProblem>{catalog.requireAdmin(normal)}
+        val m=Metadata("song","Track",artist="bc200000-0000-0000-0000-000000000001",duration=1234,mbid=UUID.randomUUID().toString())
+        val id=catalog.allocate()
+        assertEquals(403,assertFailsWith<StorageProblem>{catalog.insert(normal,id,m,"fixture.wav")}.status)
+        catalog.insert(admin,id,m,"fixture.wav")
+        assertEquals("fixture.wav",catalog.reference(MediaKind.AUDIO,id))
+        assertEquals("duplicate_mbid",assertFailsWith<StorageProblem>{catalog.insert(admin,catalog.allocate(),m,"other.wav")}.code)
+        catalog.insert(admin,catalog.allocate(),Metadata("genre","New genre"),null)
         assertNull(catalog.reference(MediaKind.ARTWORK,album))
         val first="$album/${UUID.randomUUID()}.png"
         catalog.replace(admin,MediaKind.ARTWORK,album,null,first)

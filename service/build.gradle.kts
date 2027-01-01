@@ -17,6 +17,7 @@ dependencies {
     implementation("org.postgresql:postgresql:42.7.5")
     implementation("ch.qos.logback:logback-classic:1.5.16")
     testImplementation("io.ktor:ktor-server-test-host:$ktor")
+    testImplementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation(kotlin("test-junit"))
 }
 application { mainClass.set("melody.MainKt") }

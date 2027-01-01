@@ -18,9 +18,24 @@ fun Route.storageRoutes(verifier: JWTVerifier,service: StorageService) {
     }
     suspend fun respond(call: ApplicationCall,operation: suspend ()->Any) {
         try { val result=operation(); call.response.header(HttpHeaders.CacheControl,"no-store"); call.respond(result) }
-        catch(e: StorageProblem) { call.respond(HttpStatusCode.fromValue(e.status),ApiError(e.code)) }
+        catch(e: StorageProblem) {
+            call.application.log.info("storage_route_failure status={} code={}",e.status,e.code)
+            call.respond(HttpStatusCode.fromValue(e.status),ApiError(e.code))
+        }
         catch(_: IllegalArgumentException) { call.respond(HttpStatusCode.BadRequest,ApiError("invalid_request")) }
-        catch(_: Exception) { call.respond(HttpStatusCode.ServiceUnavailable,ApiError("storage_unavailable")) }
+        catch(e: Exception) {
+            call.application.log.info("storage_route_failure status=503 code=storage_unavailable exception={}",e.javaClass.simpleName)
+            call.respond(HttpStatusCode.ServiceUnavailable,ApiError("storage_unavailable"))
+        }
+    }
+    post("/api/v1/admin/catalog") {
+        respond(call) {
+            val user = identity(call)
+            withContext(Dispatchers.IO) { service.catalog.requireAdmin(user) }
+            // Ktor applies this limit to file parts too; media-specific limits remain in StorageService.
+            val parts = call.receiveMultipart(formFieldLimit = 50L * 1024 * 1024)
+            withContext(Dispatchers.IO) { service.create(user, parts) }
+        }
     }
     post("/api/v1/catalog-files/{kind}/{id}") {
         respond(call) {

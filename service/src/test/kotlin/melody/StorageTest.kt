@@ -51,6 +51,16 @@ class StorageTest {
 }
 
 class FakeCatalog : CatalogFiles {
+    val allocated=UUID.randomUUID()
+    var unknown=false
+    override fun allocate()=allocated
+    override fun insert(user: UUID,id: UUID,metadata: Metadata,path: String?) {
+        requireAdmin(user)
+        assertEquals(allocated,id)
+        if (unknown) throw UnknownCommit()
+        if (fail) throw StorageProblem(409,"duplicate_mbid")
+        this.path=path
+    }
     val admin=UUID.randomUUID(); var path: String?=null; var fail=false; var race=false
     override fun requireAdmin(user: UUID) { if(user!=admin) throw StorageProblem(403,"admin_required") }
     override fun requireUser(user: UUID) { if(user!=admin) throw StorageProblem(401,"unauthorized") }
@@ -60,10 +70,18 @@ class FakeCatalog : CatalogFiles {
 }
 class FakeStorage : StorageTransport {
     val objects=mutableSetOf<String>(); var fail=false; var failSign=false
-    override fun upload(kind: MediaKind,path: String,file: Path,media: ValidMedia) { if(fail) error("fixture upload failure"); objects+=path }
+    var uploadedBytes: ByteArray? = null
+    override fun upload(kind: MediaKind,path: String,file: Path,media: ValidMedia) { if(fail) error("fixture upload failure"); uploadedBytes=Files.readAllBytes(file); objects+=path }
     override fun signedAudio(path: String): String { if(failSign) throw StorageProblem(502,"signed_url_failed"); return "https://fixture.invalid/signed" }
     override fun publicUrl(kind: MediaKind,path: String)="https://fixture.invalid/${kind.bucket}/$path"
     override fun list(kind: MediaKind)=objects.toList()
+    var failDelete=false
+    var deletes=0
+    override fun delete(target: NewObject) {
+        deletes++
+        if(failDelete) error("offline")
+        check(objects.remove(target.path))
+    }
 }
 class StorageLifecycleTest {
     private fun scenario(block:(StorageService,FakeCatalog,FakeStorage,Path)->Unit) {
@@ -71,6 +89,32 @@ class StorageLifecycleTest {
         try { val c=FakeCatalog(); val t=FakeStorage(); block(StorageService(c,t,dir),c,t,dir) } finally { Files.walk(dir).use { it.sorted(Comparator.reverseOrder()).forEach(Files::delete) } }
     }
     private fun upload(s: StorageService,c: FakeCatalog)=s.upload(c.admin,MediaKind.ARTWORK,UUID.randomUUID(),c.path,"image/png","original.png",Fixtures.png().inputStream())
+    @Test fun createLifecycle()=scenario { s,c,t,dir ->
+        val m=Metadata("song","Demo",artist=c.admin.toString(),duration=500)
+        val file=Files.write(dir.resolve("demo.wav"),Fixtures.wav())
+        val media=MediaValidation.validate(file,MediaKind.AUDIO,"audio/wav","demo.wav")
+        fun create()=s.persistNew(c.admin,m,file,media)
+        assertFailsWith<IllegalArgumentException> { s.persistNew(c.admin,m,null,null) }
+        assertFailsWith<StorageProblem> { s.persistNew(UUID.randomUUID(),m,file,media) }
+        assertNull(s.persistNew(c.admin,Metadata("genre","Pop"),null,null).path)
+        t.fail=true
+        assertFailsWith<StorageProblem>{create()}
+        assertEquals(0,t.deletes)
+        t.fail=false
+        val created=create()
+        assertEquals(c.path,created.path)
+        assertEquals(created.path,t.objects.single())
+        c.fail=true
+        assertEquals("duplicate_mbid",assertFailsWith<StorageProblem>{create()}.code)
+        assertEquals(1,t.deletes)
+        assertEquals(created.path,t.objects.single())
+        t.failDelete=true
+        assertEquals("orphan_cleanup_failed",assertFailsWith<StorageProblem>{create()}.code)
+        assertTrue(Files.list(dir).use { paths -> paths.anyMatch { it.toString().endsWith("-orphan.json") } })
+        c.unknown=true
+        assertEquals("commit_unknown_check_catalog",assertFailsWith<StorageProblem>{create()}.code)
+        assertEquals(2,t.deletes)
+    }
     @Test fun versionedReplacement()=scenario { s,c,t,_ -> val first=upload(s,c); val second=upload(s,c); assertNotEquals(first.object_path,second.object_path); assertEquals(first.object_path,second.previous_path); assertEquals(2,t.objects.size); assertEquals(listOf(first.object_path),s.orphans(c.admin,MediaKind.ARTWORK).candidates) }
     @Test fun uploadFailurePreservesReference()=scenario { s,c,t,dir -> t.fail=true; assertFailsWith<StorageProblem>{upload(s,c)}; assertNull(c.path); assertTrue(Files.list(dir).use { it.anyMatch { p->p.fileName.toString().contains("upload_uncertain") } }) }
     @Test fun updateFailureLeavesRecoverableOrphan()=scenario { s,c,t,dir -> c.fail=true; assertFailsWith<StorageProblem>{upload(s,c)}; assertNull(c.path); assertEquals(1,s.orphans(c.admin,MediaKind.ARTWORK).candidates.size); assertTrue(Files.list(dir).use { it.anyMatch { p->p.fileName.toString().contains("reference_uncertain") } }); assertEquals(1,t.objects.size) }

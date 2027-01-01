@@ -1,5 +1,7 @@
 package melody
 
+import io.ktor.http.content.*
+import io.ktor.utils.io.jvm.javaio.toInputStream
 import java.nio.file.*
 import java.nio.file.attribute.PosixFilePermissions
 import java.sql.DriverManager
@@ -8,16 +10,33 @@ import java.util.concurrent.Semaphore
 import java.io.InputStream
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
+import org.slf4j.LoggerFactory
 
 interface CatalogFiles {
+    fun allocate(): UUID
+    fun insert(user: UUID,id: UUID,metadata: Metadata,path: String?)
     fun requireUser(user: UUID)
     fun requireAdmin(user: UUID)
     fun reference(kind: MediaKind,id: UUID): String?
     fun replace(user: UUID,kind: MediaKind,id: UUID,expected: String?,path: String)
     fun references(kind: MediaKind): Set<String>
 }
-class JdbcCatalogFiles(private val url: String,private val password: String) : CatalogFiles {
-    private fun connection()=DriverManager.getConnection(url,"melody_storage_login",password)
+class JdbcCatalogFiles(
+    private val url: String,
+    private val password: String,
+    private val username: String = "melody_storage_login",
+) : CatalogFiles {
+    private fun connection()=DriverManager.getConnection(url,username,password)
+    override fun allocate() = connection().use { c ->
+        c.createStatement().use { it.executeQuery("select gen_random_uuid()").use { r ->
+            check(r.next())
+            r.getObject(1,UUID::class.java)
+        } }
+    }
+    override fun insert(user: UUID,id: UUID,metadata: Metadata,path: String?) {
+        val c = connection()
+        try { c.insertCatalog(user,id,metadata,path) } finally { runCatching { c.close() } }
+    }
     override fun requireUser(user: UUID) { connection().use { c -> c.prepareStatement("select id from public.users where id=?").use { s -> s.setObject(1,user); s.executeQuery().use { if(!it.next()) throw StorageProblem(401,"unauthorized") } } } }
     override fun requireAdmin(user: UUID) { connection().use { c -> c.prepareStatement("select role from public.users where id=?").use { s -> s.setObject(1,user); s.executeQuery().use { if(!it.next() || it.getString(1)!="admin") throw StorageProblem(403,"admin_required") } } } }
     override fun reference(kind: MediaKind,id: UUID): String? = connection().use { c -> c.prepareStatement("select ${kind.column} from public.${kind.table} where id=?").use { s -> s.setObject(1,id); s.executeQuery().use { if(!it.next()) throw StorageProblem(404,"catalog_record_not_found"); it.getString(1) } } }
@@ -35,6 +54,7 @@ class JdbcCatalogFiles(private val url: String,private val password: String) : C
 @Serializable data class FileUrl(val url: String,val expires_in: Int?=null)
 @Serializable data class OrphanCandidates(val bucket: String,val candidates: List<String>,val deletion_performed: Boolean=false)
 class StorageService(val catalog: CatalogFiles,private val transport: StorageTransport,private val work: Path) {
+    private val log = LoggerFactory.getLogger("melody.storage")
     private val slots=Semaphore(2)
     init {
         if(!Files.exists(work)) Files.createDirectories(work,PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
@@ -76,6 +96,92 @@ class StorageService(val catalog: CatalogFiles,private val transport: StorageTra
             return UploadedFile(operation.toString(),kind.bucket,path,expected)
         } finally { if(temp!=null) Files.deleteIfExists(temp); slots.release() }
     }
+    suspend fun create(user: UUID, parts: io.ktor.http.content.MultiPartData): Created {
+        catalog.requireAdmin(user)
+        if (!slots.tryAcquire()) throw StorageProblem(429,"upload_capacity_reached")
+        var file: Path? = null
+        var metadata: Metadata? = null
+        var media: ValidMedia? = null
+        try {
+            while (true) {
+                val part = parts.readPart() ?: break
+                try {
+                    when (part) {
+                        is PartData.FormItem -> {
+                            require(part.name=="metadata" && metadata==null)
+                            require(part.value.toByteArray(Charsets.UTF_8).size <= 65536)
+                            metadata=Json.decodeFromString<Metadata>(part.value)
+                        }
+                        is PartData.FileItem -> {
+                            require(part.name=="file" && file==null)
+                            val kind = requireNotNull(requireNotNull(metadata).validate(true))
+                            val mime = requireNotNull(part.contentType).withoutParameters().toString()
+                            val limit = MediaValidation.limit(kind,mime)
+                            val temp = Files.createTempFile(work,"create-",".tmp")
+                            file=temp
+                            part.provider().toInputStream().use { input ->
+                                Files.newOutputStream(temp).use { out ->
+                                    val buffer=ByteArray(65536)
+                                    var total=0L
+                                    while(true) {
+                                        val n=input.read(buffer)
+                                        if(n<0) break
+                                        total+=n
+                                        if(total>limit) throw StorageProblem(413,"file_too_large")
+                                        out.write(buffer,0,n)
+                                    }
+                            log.info("storage_file_part_bytes kind={} bytes={}",kind,total)
+                                }
+                            }
+                            media=MediaValidation.validate(temp,kind,mime,part.originalFileName.orEmpty())
+                        }
+                        else -> throw IllegalArgumentException()
+                    }
+                } finally { part.dispose() }
+            }
+            return persistNew(user,requireNotNull(metadata),file,media)
+        } finally {
+            slots.release()
+            file?.let { Files.deleteIfExists(it) }
+        }
+    }
+
+    internal fun persistNew(user: UUID,m: Metadata,file: Path?,media: ValidMedia?): Created {
+        catalog.requireAdmin(user)
+        val kind=m.validate(file!=null)
+        val id=catalog.allocate()
+        if(file==null) {
+            catalog.insert(user,id,m,null)
+            return Created(id.toString(),null)
+        }
+        requireNotNull(kind)
+        requireNotNull(media)
+        val op=UUID.randomUUID()
+        val target=NewObject(kind,id,media)
+        val path=target.path
+        journal(op,kind,id,path,"pending")
+        try { transport.upload(kind,path,file,media) } catch (_: Exception) {
+            journal(op,kind,id,path,"upload_uncertain")
+            throw StorageProblem(502,"upload_failed_recovery_required")
+        }
+        try {
+            journal(op,kind,id,path,"uploaded")
+            catalog.insert(user,id,m,path)
+        } catch (_: UnknownCommit) {
+            journal(op,kind,id,path,"commit_unknown")
+            throw StorageProblem(503,"commit_unknown_check_catalog")
+        } catch (failure: Exception) {
+            try { transport.delete(target) } catch (_: Exception) {
+                journal(op,kind,id,path,"orphan")
+                throw StorageProblem(502,"orphan_cleanup_failed")
+            }
+            journal(op,kind,id,path,"compensated")
+            throw failure
+        }
+        journal(op,kind,id,path,"attached")
+        return Created(id.toString(),path)
+    }
+
     private fun safeReference(path: String?): String {
         if(path==null) throw StorageProblem(404,"file_not_found")
         if(path.length>256 || !path.matches(Regex("[A-Za-z0-9_/-]+\\.[a-zA-Z0-9]+")) || path.contains("..") || path.startsWith("/")) throw StorageProblem(409,"unsafe_stored_path")

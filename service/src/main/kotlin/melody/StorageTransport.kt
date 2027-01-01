@@ -11,11 +11,16 @@ import java.io.RandomAccessFile
 import java.util.Base64
 import kotlinx.serialization.json.*
 
+class NewObject internal constructor(val kind: MediaKind,id: java.util.UUID,media: ValidMedia) {
+    val path = "$id/${java.util.UUID.randomUUID()}.${media.extension}"
+}
+
 interface StorageTransport {
     fun upload(kind: MediaKind, path: String, file: Path, media: ValidMedia)
     fun signedAudio(path: String): String
     fun publicUrl(kind: MediaKind,path: String): String
     fun list(kind: MediaKind): List<String>
+    fun delete(target: NewObject)
 }
 class SupabaseStorageTransport(private val base: URI, private val tus: URI, private val key: String, allowLocal: Boolean=false) : StorageTransport {
     private val client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NEVER).build()
@@ -98,5 +103,9 @@ class SupabaseStorageTransport(private val base: URI, private val tus: URI, priv
             }
         }
         return result
+    }
+    override fun delete(target: NewObject) {
+        val (code,_)=send(request(endpoint("/object/${target.kind.bucket}/${target.path}")).DELETE())
+        if(code !in 200..299) throw StorageProblem(502,"storage_cleanup_failed")
     }
 }
