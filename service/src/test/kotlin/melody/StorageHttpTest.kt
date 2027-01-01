@@ -116,7 +116,11 @@ class StorageHttpTest {
                 assertTrue(uploaded.bodyAsText().contains("object_path"))
                 val public=client.get("/api/v1/catalog-files/artwork/$id/public-url")
                 assertEquals(HttpStatusCode.OK,public.status,public.bodyAsText())
-                val refreshed=client.post("/api/v1/songs/$id/audio-url") { bearerAuth(token) }
+                val playbackOperationId=UUID.randomUUID().toString()
+                val refreshed=client.post("/api/v1/songs/$id/audio-url") {
+                    bearerAuth(token)
+                    header("X-Melody-Playback-Operation-Id",playbackOperationId)
+                }
                 assertEquals(HttpStatusCode.OK,refreshed.status,refreshed.bodyAsText()); assertTrue(refreshed.bodyAsText().contains("1800"))
                 val anonymousRefresh=client.post("/api/v1/songs/$id/audio-url")
                 assertEquals(HttpStatusCode.Unauthorized,anonymousRefresh.status)

@@ -187,7 +187,39 @@ class StorageService(val catalog: CatalogFiles,private val transport: StorageTra
         if(path.length>256 || !path.matches(Regex("[A-Za-z0-9_/-]+\\.[a-zA-Z0-9]+")) || path.contains("..") || path.startsWith("/")) throw StorageProblem(409,"unsafe_stored_path")
         return path
     }
-    fun audioUrl(user: UUID,id: UUID): FileUrl { catalog.requireUser(user); return FileUrl(transport.signedAudio(safeReference(catalog.reference(MediaKind.AUDIO,id))),1800) }
+    fun audioUrl(user: UUID,id: UUID,operationId: String = UUID.randomUUID().toString()): FileUrl {
+        val operation = operationId
+        fun logStage(stage: String, startedAt: Long, result: String) {
+            log.info("playback_route_stage operation_id={} stage={} duration_ms={} result={}",
+                operation, stage, (System.nanoTime() - startedAt) / 1_000_000, result)
+        }
+        val authStart = System.nanoTime()
+        try {
+            catalog.requireUser(user)
+            logStage("user_authorization", authStart, "success")
+        } catch (failure: Exception) {
+            logStage("user_authorization", authStart, "failed")
+            throw failure
+        }
+        val referenceStart = System.nanoTime()
+        val path = try {
+            safeReference(catalog.reference(MediaKind.AUDIO, id)).also {
+                logStage("audio_reference_lookup", referenceStart, "success")
+            }
+        } catch (failure: Exception) {
+            logStage("audio_reference_lookup", referenceStart, "failed")
+            throw failure
+        }
+        val signedStart = System.nanoTime()
+        return try {
+            FileUrl(transport.signedAudio(path), 1800).also {
+                logStage("signed_url_request", signedStart, "success")
+            }
+        } catch (failure: Exception) {
+            logStage("signed_url_request", signedStart, "failed")
+            throw failure
+        }
+    }
     fun artworkUrl(kind: MediaKind,id: UUID): FileUrl { if(kind==MediaKind.AUDIO) throw StorageProblem(400,"invalid_kind"); return FileUrl(transport.publicUrl(kind,safeReference(catalog.reference(kind,id)))) }
     fun orphans(user: UUID,kind: MediaKind): OrphanCandidates {
         catalog.requireAdmin(user); val refs=catalog.references(kind)
