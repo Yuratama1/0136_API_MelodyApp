@@ -31,7 +31,7 @@ ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 GRANT USAGE ON SCHEMA storage TO anon,authenticated;
 GRANT SELECT,INSERT,UPDATE,DELETE ON storage.objects TO anon,authenticated;
 SQL
-for f in 20261230042617_melody_database_foundation.sql 20261230093907_melody_auth_profile_provisioning.sql 20261230103342_melody_storage_setup.sql 20261230120000_melody_rls_privileges.sql 20261230190000_melody_play_history_trusted_recording.sql 20261231023417_melody_profile_display_name_update_validation.sql 20261231025436_melody_trusted_recording_hardening.sql 20261231030728_melody_storage_trusted_path.sql; do
+for f in 20261230042617_melody_database_foundation.sql 20261230093907_melody_auth_profile_provisioning.sql 20261230103342_melody_storage_setup.sql 20261230120000_melody_rls_privileges.sql 20261230190000_melody_play_history_trusted_recording.sql 20261231023417_melody_profile_display_name_update_validation.sql 20261231025436_melody_trusted_recording_hardening.sql 20261231030728_melody_storage_trusted_path.sql 20261231150000_admin_create.sql; do
  if [[ "$f" == "20261231030728_melody_storage_trusted_path.sql" ]]; then
   "${PSQL[@]}" -q -c "UPDATE storage.buckets SET file_size_limit=1 WHERE id='catalog-audio'"
   if "${PSQL[@]}" -q -f "$ROOT/supabase/migrations/$f" >"$TEST_ROOT/bucket-mismatch.log" 2>&1; then echo 'FAIL: bucket mismatch accepted'; exit 1; fi
